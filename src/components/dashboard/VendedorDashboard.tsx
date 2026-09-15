@@ -2,12 +2,13 @@
 
 import React, { useState, useEffect } from 'react'
 import Link from 'next/link'
-import { Package, Tag, TrendingUp, DollarSign, ShoppingBag, Clock, ArrowUpRight, ArrowDownRight, Minus, Store } from 'lucide-react'
+import { Package, Tag, TrendingUp, DollarSign, ShoppingBag, Clock, ArrowUpRight, ArrowDownRight, Minus, Store, FileDown } from 'lucide-react'
 import { type MockUser } from '@/lib/supabase/mock-user'
 import { useAuth } from '@/context/AuthContext'
 import { useCompradorStats } from '@/hooks/useCompradorStats'
 import { MisVentasModal } from './MisVentasModal'
 import { EstadisticasDetalleModal, type DetalleTipo } from './EstadisticasDetalleModal'
+import { ReportesModal } from './ReportesModal'
 import { fetchEstadisticasVendedor, type EstadisticasVendedor } from '@/services/estadisticas'
 import { ProfileCoverHeader, type AccesoRapido } from './ProfileCoverHeader'
 import { createClient } from '@/lib/supabase/client'
@@ -51,6 +52,7 @@ export function VendedorDashboard({ user }: VendedorDashboardProps) {
   const { user: authUser } = useAuth()
   const { stats: userStats } = useCompradorStats()
   const [modalVentas, setModalVentas] = useState(false)
+  const [modalReportes, setModalReportes] = useState(false)
   const [detalleActivo, setDetalleActivo] = useState<DetalleTipo | null>(null)
   const [stats, setStats] = useState<EstadisticasVendedor | null>(null)
   const [loadingStats, setLoadingStats] = useState(true)
@@ -63,6 +65,7 @@ export function VendedorDashboard({ user }: VendedorDashboardProps) {
     { id: 'mi-tienda', icon: Store, label: 'Mi Perfil', href: '/dashboard/vendedor/mi-tienda', accent: '#8B5E3C' },
     { id: 'mis-productos', icon: Package, label: 'Mis Productos', href: '/products', accent: '#8B5E3C' },
     { id: 'mis-ventas', icon: TrendingUp, label: 'Mis Ventas', onClick: () => setModalVentas(true), accent: '#8B5E3C' },
+    { id: 'reportes', icon: FileDown, label: 'Reportes', onClick: () => setModalReportes(true), accent: '#8B5E3C' },
     { id: 'ver-comprador', icon: Tag, label: 'Comprar', href: '/explorar', accent: '#8B5E3C' },
   ]
 
@@ -359,6 +362,9 @@ export function VendedorDashboard({ user }: VendedorDashboardProps) {
 
         {/* MODAL MIS VENTAS */}
         <MisVentasModal isOpen={modalVentas} onClose={() => setModalVentas(false)} />
+
+        {/* MODAL REPORTES */}
+        <ReportesModal isOpen={modalReportes} onClose={() => setModalReportes(false)} />
 
         {/* MODAL DETALLES DE ESTADÍSTICAS */}
         <EstadisticasDetalleModal 
