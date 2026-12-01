@@ -73,9 +73,16 @@ function ResetPasswordForm() {
   const [success, setSuccess] = useState(false);
   const [sessionReady, setSessionReady] = useState(false);
   const [checkingSession, setCheckingSession] = useState(true);
+  const [linkError, setLinkError] = useState<string | null>(null);
 
   // Escuchar el evento PASSWORD_RECOVERY de Supabase
   useEffect(() => {
+    // Error devuelto por /auth/confirm o por Supabase (?error=... o #error_description=...)
+    const query = new URLSearchParams(window.location.search);
+    const hash = new URLSearchParams(window.location.hash.replace(/^#/, ""));
+    const urlError = query.get("error") || query.get("error_description") || hash.get("error_description");
+    if (urlError) setLinkError(urlError.replace(/\+/g, " "));
+
     const { data: { subscription } } = supabase.auth.onAuthStateChange((event: string) => {
       if (event === "PASSWORD_RECOVERY") {
         setSessionReady(true);
@@ -127,6 +134,9 @@ function ResetPasswordForm() {
       if (updateError) throw updateError;
 
       setSuccess(true);
+      setShowLoader(false);
+      // Cerrar la sesión de recuperación para que el usuario entre con la nueva contraseña
+      await supabase.auth.signOut();
       await new Promise(resolve => setTimeout(resolve, 2500));
       router.push("/login");
     } catch (err: any) {
@@ -162,6 +172,9 @@ function ResetPasswordForm() {
             <p className="text-[15px] font-medium" style={{ color: "var(--text-muted)" }}>
               Este enlace de recuperación ya no es válido. Solicita uno nuevo desde la página de recuperación de contraseña.
             </p>
+            {linkError && (
+              <p className="text-[13px]" style={{ color: "#EF4444" }}>Detalle: {linkError}</p>
+            )}
           </div>
         </div>
       </div>

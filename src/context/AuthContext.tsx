@@ -57,8 +57,14 @@ export function AuthProvider({ children }: Props) {
    const {
   data: { subscription },
 } = supabase.auth.onAuthStateChange(
-  (_event: AuthChangeEvent, session: Session | null) => {
+  (event: AuthChangeEvent, session: Session | null) => {
     setUser(session?.user ?? null);
+
+    // Si el enlace de recuperación aterrizó en otra página (p. ej. la home),
+    // llevar al usuario al formulario de nueva contraseña.
+    if (event === "PASSWORD_RECOVERY" && window.location.pathname !== "/reset-password") {
+      window.location.assign("/reset-password");
+    }
   }
 );
 
