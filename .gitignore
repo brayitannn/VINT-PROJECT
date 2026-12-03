@@ -32,7 +32,22 @@ yarn-error.log*
 
 # env files (can opt-in for committing if needed)
 .env*
+!.env.example
+!infra/.env.example
+!capacitacion/.env.example
+!api-vint/.env.example
 .env.local
+
+# respaldos y artefactos de recuperación (TR-01)
+/respaldos/
+/media_export/
+tmp_pitr_pgdata/
+migraciones/staging_auth_users.csv
+migraciones/dump_datos_supabase.sql
+migraciones/datos/
+*.dump
+*.sha256
+*.tar.gz
 
 # vercel
 .vercel
