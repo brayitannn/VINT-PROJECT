@@ -1,5 +1,5 @@
 import { createClient } from '@/lib/supabase/client'
-import { API_BASE_URL } from '@/lib/api'
+import { API_BASE_URL, USE_POSTGRES_API, getStoredToken } from '@/lib/api'
 
 export type FormatoReporte = 'pdf' | 'excel'
 
@@ -9,6 +9,9 @@ export interface PeriodoReporte {
 }
 
 async function getAccessToken(): Promise<string | null> {
+  if (USE_POSTGRES_API) {
+    return getStoredToken()
+  }
   try {
     const supabase = createClient()
     const { data, error } = await supabase.auth.getSession()

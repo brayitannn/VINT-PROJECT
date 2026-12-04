@@ -3,6 +3,7 @@ import { Search, ShieldCheck, Leaf, Tag, ArrowRight } from 'lucide-react'
 import { ProductCard, type Product } from '@/components/products/ProductCard'
 import Image from 'next/image'
 import { supabase } from '@/lib/supabase/supabase'
+import { API_BASE_URL, USE_POSTGRES_API } from '@/lib/api'
 import { PublicNavbar } from '@/components/layout/PublicNavbar'
 import { AutoCarousel } from '@/components/products/AutoCarousel'
 import { FeatureCard } from '@/components/infoApp/FeatureCard'
@@ -42,12 +43,26 @@ function mapCondicion(condicion: string): Product['condition'] {
 }
 
 export default async function HomePage() {
-  const { data, error } = await supabase
-    .from('v_catalogo_publico')
-    .select('*')
-    .limit(50)
+  let data: any[] | null = null
 
-  if (error) console.error('Error cargando prendas:', error.message)
+  if (USE_POSTGRES_API) {
+    try {
+      const res = await fetch(`${API_BASE_URL}/api/catalogo?limit=50`, { cache: 'no-store' })
+      if (res.ok) {
+        const json = await res.json()
+        data = json?.data ?? []
+      }
+    } catch (err) {
+      console.error('Error cargando prendas desde API:', err)
+    }
+  } else {
+    const res = await supabase
+      .from('v_catalogo_publico')
+      .select('*')
+      .limit(50)
+    if (res.error) console.error('Error cargando prendas:', res.error.message)
+    data = res.data
+  }
 
   const products: Product[] = (data ?? []).map((item: any) => ({
     id: item.id_prenda,

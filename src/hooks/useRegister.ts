@@ -2,12 +2,13 @@ import { useState, useEffect } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useAuth } from "@/context/AuthContext";
 import { getSupabaseClient } from "@/lib/supabase/client";
+import { API_BASE_URL, USE_POSTGRES_API, setStoredToken } from "@/lib/api";
 
 export function useRegister() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const { signIn } = useAuth();
-  const supabase = getSupabaseClient();
+  const supabase = USE_POSTGRES_API ? null : getSupabaseClient();
 
   const [formData, setFormData] = useState({
     primerNombre: "",
@@ -60,8 +61,40 @@ export function useRegister() {
     setLoading(true);
     setShowLoader(true);
     try {
+      if (USE_POSTGRES_API) {
+        const nombreCompleto = [
+          formData.primerNombre,
+          formData.segundoNombre,
+          formData.primerApellido,
+          formData.segundoApellido,
+        ]
+          .filter(Boolean)
+          .join(" ")
+          .trim();
+
+        const res = await fetch(`${API_BASE_URL}/api/auth/register`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            email: formData.email,
+            password: formData.password,
+            nombre: nombreCompleto,
+            rol: formData.userType,
+            telefono: formData.phone || null,
+          }),
+        });
+        const json = await res.json().catch(() => ({}));
+        if (!res.ok || !json.access_token) {
+          throw new Error(json.detail || "Ocurrió un error al crear la cuenta.");
+        }
+        setStoredToken(json.access_token);
+        await signIn(formData.email, formData.password);
+        router.push(`/dashboard/${formData.userType}`);
+        return;
+      }
+
       // aqui empieza el cambio q hice
-      const { data, error: signUpError } = await supabase.auth.signUp({
+      const { data, error: signUpError } = await supabase!.auth.signUp({
         email: formData.email,
         password: formData.password,
         options: {

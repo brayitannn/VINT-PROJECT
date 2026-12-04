@@ -1,13 +1,20 @@
 'use client'
 
 import { getSupabaseClient } from '@/lib/supabase/client'
-import { API_BASE_URL } from '@/lib/api'
+import { API_BASE_URL, USE_POSTGRES_API, getStoredToken } from '@/lib/api'
 import type { Product, ProductInsert, ProductUpdate, ProductFilters, ProductStatus } from '@/types/product'
 
 const VIEW = 'v_catalogo_publico'
 
 // ── Auth helper ─────────────────────────────────────────────────────────────
 async function getAccessToken(): Promise<string> {
+  if (USE_POSTGRES_API) {
+    const token = getStoredToken()
+    if (!token) {
+      throw new Error('No hay sesión activa. Por favor, inicia sesión nuevamente.')
+    }
+    return token
+  }
   const supabase = getSupabaseClient()
   const { data, error } = await supabase.auth.getSession()
   if (error || !data?.session?.access_token) {
@@ -102,69 +109,71 @@ export async function getProducts(
   pageSize = 10
 ): Promise<{ data: Product[]; count: number; error: string | null }> {
   try {
-    const supabase = getSupabaseClient()
-    const { data: { session } } = await supabase.auth.getSession()
-    const userAuthId = session?.user?.id
-    const userEmail = session?.user?.email
-
     let products: Product[] = []
 
-    // 1. Obtener prendas directamente desde Supabase catalogo.prendas usando id_usuario real
-    const internalUserId = await getInternalUserId(supabase, userAuthId, userEmail)
+    if (!USE_POSTGRES_API) {
+      const supabase = getSupabaseClient()
+      const { data: { session } } = await supabase.auth.getSession()
+      const userAuthId = session?.user?.id
+      const userEmail = session?.user?.email
 
-    if (internalUserId) {
-      try {
-        const { data: prendasDb, error: errPrendas } = await supabase
-          .schema('catalogo')
-          .from('prendas')
-          .select(`
-            id_prenda, titulo, descripcion, precio, talla, color, genero, condicion, estado_publicacion, fecha_publicacion, id_categoria, id_marca, id_estado_prenda, otra_marca,
-            categorias!left(nombre),
-            marcas!left(nombre),
-            imagenes_prendas!left(url_imagen, es_principal, orden)
-          `)
-          .eq('id_usuario', internalUserId)
-          .order('fecha_publicacion', { ascending: false })
+      // 1. Obtener prendas directamente desde Supabase catalogo.prendas usando id_usuario real
+      const internalUserId = await getInternalUserId(supabase, userAuthId, userEmail)
 
-        if (!errPrendas && prendasDb && prendasDb.length > 0) {
-          products = prendasDb.map((p: any) => {
-            const imgs = p.imagenes_prendas || []
-            const principal = imgs.find((i: any) => i.es_principal) || imgs[0]
-            const catNombre = p.categorias?.nombre || ''
-            const marcaNombre = p.otra_marca || (p.marcas?.nombre === 'Otra' ? p.otra_marca : p.marcas?.nombre) || 'Sin marca'
+      if (internalUserId) {
+        try {
+          const { data: prendasDb, error: errPrendas } = await supabase
+            .schema('catalogo')
+            .from('prendas')
+            .select(`
+              id_prenda, titulo, descripcion, precio, talla, color, genero, condicion, estado_publicacion, fecha_publicacion, id_categoria, id_marca, id_estado_prenda, otra_marca,
+              categorias!left(nombre),
+              marcas!left(nombre),
+              imagenes_prendas!left(url_imagen, es_principal, orden)
+            `)
+            .eq('id_usuario', internalUserId)
+            .order('fecha_publicacion', { ascending: false })
 
-            let status: ProductStatus = 'draft'
-            const dbStatus = (p.estado_publicacion || '').toUpperCase()
-            if (dbStatus === 'DISPONIBLE') status = 'published'
-            else if (dbStatus === 'VENDIDA') status = 'sold'
-            else if (dbStatus === 'PAUSADA') status = 'archived'
+          if (!errPrendas && prendasDb && prendasDb.length > 0) {
+            products = prendasDb.map((p: any) => {
+              const imgs = p.imagenes_prendas || []
+              const principal = imgs.find((i: any) => i.es_principal) || imgs[0]
+              const catNombre = p.categorias?.nombre || ''
+              const marcaNombre = p.otra_marca || (p.marcas?.nombre === 'Otra' ? p.otra_marca : p.marcas?.nombre) || 'Sin marca'
 
-            return {
-              id: String(p.id_prenda),
-              name: p.titulo || 'Sin título',
-              description: p.descripcion || '',
-              price: Number(p.precio) || 0,
-              stock: 1,
-              sku: null,
-              category: catNombre,
-              category_id: p.id_categoria,
-              id_marca: p.id_marca,
-              brand: marcaNombre,
-              status,
-              image_url: principal?.url_imagen || null,
-              created_at: p.fecha_publicacion || new Date().toISOString(),
-              updated_at: p.fecha_publicacion || new Date().toISOString(),
-              size: p.talla || null,
-              color: p.color || null,
-              gender: p.genero || null,
-              condition: p.condicion || null,
-              id_estado_prenda: p.id_estado_prenda || null,
-              otra_marca: p.otra_marca || null,
-            }
-          })
+              let status: ProductStatus = 'draft'
+              const dbStatus = (p.estado_publicacion || '').toUpperCase()
+              if (dbStatus === 'DISPONIBLE') status = 'published'
+              else if (dbStatus === 'VENDIDA') status = 'sold'
+              else if (dbStatus === 'PAUSADA') status = 'archived'
+
+              return {
+                id: String(p.id_prenda),
+                name: p.titulo || 'Sin título',
+                description: p.descripcion || '',
+                price: Number(p.precio) || 0,
+                stock: 1,
+                sku: null,
+                category: catNombre,
+                category_id: p.id_categoria,
+                id_marca: p.id_marca,
+                brand: marcaNombre,
+                status,
+                image_url: principal?.url_imagen || null,
+                created_at: p.fecha_publicacion || new Date().toISOString(),
+                updated_at: p.fecha_publicacion || new Date().toISOString(),
+                size: p.talla || null,
+                color: p.color || null,
+                gender: p.genero || null,
+                condition: p.condicion || null,
+                id_estado_prenda: p.id_estado_prenda || null,
+                otra_marca: p.otra_marca || null,
+              }
+            })
+          }
+        } catch (dbErr) {
+          console.warn('Error consultando prendas en Supabase:', dbErr)
         }
-      } catch (dbErr) {
-        console.warn('Error consultando prendas en Supabase:', dbErr)
       }
     }
 
@@ -238,6 +247,16 @@ export async function getProducts(
 export async function getProductById(
   id: string
 ): Promise<{ data: Product | null; error: string | null }> {
+  if (USE_POSTGRES_API) {
+    try {
+      const res = await fetch(`${API_BASE_URL}/api/catalogo/${encodeURIComponent(id)}`)
+      if (!res.ok) return { data: null, error: 'Prenda no encontrada' }
+      const json = await res.json()
+      return { data: json?.data ? mapFromDB(json.data) : null, error: null }
+    } catch (err: any) {
+      return { data: null, error: err.message }
+    }
+  }
   const supabase = getSupabaseClient()
   const { data, error } = await supabase
     .from(VIEW)
@@ -254,6 +273,41 @@ export async function createProduct(
   payload: ProductInsert
 ): Promise<{ data: Product | null; error: string | null }> {
   try {
+    if (USE_POSTGRES_API) {
+      const token = await getAccessToken()
+      const res = await fetch(`${API_BASE_URL}/api/products`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          name: payload.name,
+          description: payload.description,
+          price: payload.price,
+          category_id: payload.category_id ?? (payload.category ? Number(payload.category) || undefined : undefined),
+          brand_id: payload.id_marca ?? undefined,
+          brand: payload.brand ?? undefined,
+          otra_marca: payload.otra_marca ?? undefined,
+          image_url: payload.image_url,
+          status: payload.status || 'published',
+          size: payload.size ?? 'Única',
+          color: payload.color ?? 'Combinado',
+          gender: payload.gender ?? 'Unisex',
+          id_estado_prenda: payload.id_estado_prenda ?? undefined,
+          condition: payload.condition ?? undefined,
+        }),
+      })
+      const json = await res.json().catch(() => ({}))
+      if (!res.ok) {
+        return { data: null, error: json.detail || 'Error al crear la prenda.' }
+      }
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent('vint:producto-actualizado'))
+      }
+      return { data: json.data ? mapFromDB({ ...json.data, imagen_principal: payload.image_url }) : null, error: null }
+    }
+
     const supabase = getSupabaseClient()
     const { data: { session } } = await supabase.auth.getSession()
     const userAuthId = session?.user?.id
@@ -389,6 +443,40 @@ export async function updateProduct(
   payload: ProductUpdate
 ): Promise<{ data: Product | null; error: string | null }> {
   try {
+    if (USE_POSTGRES_API) {
+      const token = await getAccessToken()
+      const res = await fetch(`${API_BASE_URL}/api/products`, {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          id: String(id),
+          name: payload.name,
+          description: payload.description,
+          price: payload.price,
+          status: payload.status,
+          image_url: payload.image_url,
+          size: payload.size,
+          color: payload.color,
+          gender: payload.gender,
+          id_estado_prenda: payload.id_estado_prenda,
+          condition: payload.condition,
+          brand: payload.brand,
+          brand_id: payload.id_marca,
+          otra_marca: payload.otra_marca,
+          category: payload.category,
+          category_id: payload.category_id,
+        }),
+      })
+      const json = await res.json().catch(() => ({}))
+      if (!res.ok) {
+        return { data: null, error: json.detail || 'Error al actualizar la prenda.' }
+      }
+      return { data: json.data ? mapFromDB(json.data) : null, error: null }
+    }
+
     let dbStatus: string | undefined = undefined
     if (payload.status === 'published') dbStatus = 'DISPONIBLE'
     else if (payload.status === 'draft' || payload.status === 'archived') dbStatus = 'PAUSADA'
@@ -504,6 +592,23 @@ export async function deleteProduct(
   id: string
 ): Promise<{ error: string | null }> {
   try {
+    if (USE_POSTGRES_API) {
+      const token = await getAccessToken()
+      const res = await fetch(`${API_BASE_URL}/api/products`, {
+        method: 'DELETE',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${token}`,
+        },
+        body: JSON.stringify({ ids: [String(id)] }),
+      })
+      if (!res.ok) {
+        const json = await res.json().catch(() => ({}))
+        return { error: json.detail || 'Error al eliminar la prenda.' }
+      }
+      return { error: null }
+    }
+
     const supabase = getSupabaseClient()
     try {
       await supabase.schema('catalogo').from('imagenes_prendas').delete().eq('id_prenda', Number(id) || id)
@@ -535,6 +640,23 @@ export async function deleteProducts(
   ids: string[]
 ): Promise<{ error: string | null }> {
   try {
+    if (USE_POSTGRES_API) {
+      const token = await getAccessToken()
+      const res = await fetch(`${API_BASE_URL}/api/products`, {
+        method: 'DELETE',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${token}`,
+        },
+        body: JSON.stringify({ ids: ids.map(String) }),
+      })
+      if (!res.ok) {
+        const json = await res.json().catch(() => ({}))
+        return { error: json.detail || 'Error al eliminar las prendas.' }
+      }
+      return { error: null }
+    }
+
     const supabase = getSupabaseClient()
     const numIds = ids.map(id => Number(id) || id)
     try {
@@ -564,22 +686,24 @@ export async function deleteProducts(
 
 // ── Categories & Brands fetched dynamically from Database & API ─────────────
 export async function getCategories(): Promise<{ id: string; nombre: string; descripcion?: string }[]> {
-  const supabase = getSupabaseClient()
-  try {
-    const { data: supaCats, error: supaErr } = await supabase
-      .schema('catalogo')
-      .from('categorias')
-      .select('id_categoria, nombre, descripcion')
-      .order('nombre')
+  if (!USE_POSTGRES_API) {
+    const supabase = getSupabaseClient()
+    try {
+      const { data: supaCats, error: supaErr } = await supabase
+        .schema('catalogo')
+        .from('categorias')
+        .select('id_categoria, nombre, descripcion')
+        .order('nombre')
 
-    if (!supaErr && supaCats && supaCats.length > 0) {
-      return supaCats.map((c: any) => ({
-        id: String(c.id_categoria),
-        nombre: c.nombre,
-        descripcion: c.descripcion || '',
-      }))
-    }
-  } catch {}
+      if (!supaErr && supaCats && supaCats.length > 0) {
+        return supaCats.map((c: any) => ({
+          id: String(c.id_categoria),
+          nombre: c.nombre,
+          descripcion: c.descripcion || '',
+        }))
+      }
+    } catch {}
+  }
 
   try {
     const res = await fetch(`${API_BASE_URL}/api/products/categories`)
@@ -611,21 +735,23 @@ export async function getCategories(): Promise<{ id: string; nombre: string; des
 }
 
 export async function getMarcas(): Promise<{ id_marca: string; nombre: string }[]> {
-  const supabase = getSupabaseClient()
-  try {
-    const { data: supaMarcas, error: supaErr } = await supabase
-      .schema('catalogo')
-      .from('marcas')
-      .select('id_marca, nombre')
-      .order('nombre')
+  if (!USE_POSTGRES_API) {
+    const supabase = getSupabaseClient()
+    try {
+      const { data: supaMarcas, error: supaErr } = await supabase
+        .schema('catalogo')
+        .from('marcas')
+        .select('id_marca, nombre')
+        .order('nombre')
 
-    if (!supaErr && supaMarcas && supaMarcas.length > 0) {
-      return supaMarcas.map((m: any) => ({
-        id_marca: String(m.id_marca),
-        nombre: m.nombre,
-      }))
-    }
-  } catch {}
+      if (!supaErr && supaMarcas && supaMarcas.length > 0) {
+        return supaMarcas.map((m: any) => ({
+          id_marca: String(m.id_marca),
+          nombre: m.nombre,
+        }))
+      }
+    } catch {}
+  }
 
   try {
     const res = await fetch(`${API_BASE_URL}/api/products/marcas`)
@@ -673,20 +799,30 @@ export interface EstadoPrendaOption {
 }
 
 export async function getEstadosPrenda(): Promise<EstadoPrendaOption[]> {
-  const supabase = getSupabaseClient()
-  try {
-    const { data: supaEstados, error: supaErr } = await supabase
-      .schema('catalogo')
-      .from('estados_prenda')
-      .select('id_estado_prenda, nombre, codigo, descripcion, orden')
-      .eq('activo', true)
-      .order('orden', { ascending: true })
+  if (!USE_POSTGRES_API) {
+    const supabase = getSupabaseClient()
+    try {
+      const { data: supaEstados, error: supaErr } = await supabase
+        .schema('catalogo')
+        .from('estados_prenda')
+        .select('id_estado_prenda, nombre, codigo, descripcion, orden')
+        .eq('activo', true)
+        .order('orden', { ascending: true })
 
-    if (!supaErr && supaEstados && supaEstados.length > 0) {
-      return supaEstados
+      if (!supaErr && supaEstados && supaEstados.length > 0) {
+        return supaEstados
+      }
+    } catch (err) {
+      console.warn('Error al cargar estados_prenda de Supabase:', err)
     }
-  } catch (err) {
-    console.warn('Error al cargar estados_prenda de Supabase:', err)
+  } else {
+    try {
+      const res = await fetch(`${API_BASE_URL}/api/products/estados`)
+      if (res.ok) {
+        const list = await res.json()
+        if (Array.isArray(list) && list.length > 0) return list
+      }
+    } catch {}
   }
 
   // Fallback garantizado a los 6 estados de catalogo.estados_prenda

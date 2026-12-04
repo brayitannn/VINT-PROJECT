@@ -6,8 +6,15 @@ import type { User } from "@supabase/supabase-js";
 import type { AuthChangeEvent, Session } from "@supabase/supabase-js";
 
 import { createClient } from "@/lib/supabase/client";
+import {
+  API_BASE_URL,
+  USE_POSTGRES_API,
+  clearStoredToken,
+  getStoredToken,
+  setStoredToken,
+} from "@/lib/api";
 
-type UserRole = 'comprador' | 'vendedor' | 'admin'
+type UserRole = "comprador" | "vendedor" | "admin";
 
 type AuthContextType = {
   user: User | null;
@@ -24,24 +31,70 @@ type Props = {
 };
 
 function getRoleFromUser(user: User | null): UserRole {
-  if (!user) return 'comprador'
-  let role = user.user_metadata?.role || 'comprador'
-  if (role === 'buyer') role = 'comprador'
-  if (role === 'seller') role = 'vendedor'
-  if (role !== 'admin' && role !== 'comprador' && role !== 'vendedor') {
-    role = 'comprador'
+  if (!user) return "comprador";
+  let role = user.user_metadata?.role || "comprador";
+  if (role === "buyer") role = "comprador";
+  if (role === "seller") role = "vendedor";
+  if (role !== "admin" && role !== "comprador" && role !== "vendedor") {
+    role = "comprador";
   }
-  return role as UserRole
+  return role as UserRole;
+}
+
+function toCompatUser(apiUser: any): User {
+  return {
+    id: apiUser.id,
+    email: apiUser.email,
+    aud: "authenticated",
+    role: "authenticated",
+    app_metadata: {},
+    user_metadata: {
+      role: apiUser.role || "comprador",
+      name: apiUser.nombre,
+      full_name: apiUser.nombre,
+      username: apiUser.username,
+      avatar_url: apiUser.avatar_url,
+    },
+    created_at: new Date().toISOString(),
+  } as User;
 }
 
 export function AuthProvider({ children }: Props) {
-  const supabase = createClient(); // ✅ cliente correcto
-
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    // 🔥 obtener usuario inicial
+    if (USE_POSTGRES_API) {
+      const loadJwtSession = async () => {
+        const token = getStoredToken();
+        if (!token) {
+          setUser(null);
+          setLoading(false);
+          return;
+        }
+        try {
+          const res = await fetch(`${API_BASE_URL}/api/auth/me`, {
+            headers: { Authorization: `Bearer ${token}` },
+          });
+          if (!res.ok) {
+            clearStoredToken();
+            setUser(null);
+          } else {
+            const json = await res.json();
+            setUser(json?.user ? toCompatUser(json.user) : null);
+          }
+        } catch {
+          setUser(null);
+        } finally {
+          setLoading(false);
+        }
+      };
+      void loadJwtSession();
+      return;
+    }
+
+    const supabase = createClient();
+
     const getUser = async () => {
       const {
         data: { user },
@@ -53,28 +106,43 @@ export function AuthProvider({ children }: Props) {
 
     void getUser();
 
-    // 🔥 escuchar cambios de sesión
-   const {
-  data: { subscription },
-} = supabase.auth.onAuthStateChange(
-  (event: AuthChangeEvent, session: Session | null) => {
-    setUser(session?.user ?? null);
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange(
+      (event: AuthChangeEvent, session: Session | null) => {
+        setUser(session?.user ?? null);
 
-    // Si el enlace de recuperación aterrizó en otra página (p. ej. la home),
-    // llevar al usuario al formulario de nueva contraseña.
-    if (event === "PASSWORD_RECOVERY" && window.location.pathname !== "/reset-password") {
-      window.location.assign("/reset-password");
-    }
-  }
-);
+        if (
+          event === "PASSWORD_RECOVERY" &&
+          window.location.pathname !== "/reset-password"
+        ) {
+          window.location.assign("/reset-password");
+        }
+      }
+    );
 
     return () => {
       subscription.unsubscribe();
     };
-  }, [supabase]);
+  }, []);
 
-  // 🔥 LOGIN
   const signIn = async (email: string, password: string) => {
+    if (USE_POSTGRES_API) {
+      const res = await fetch(`${API_BASE_URL}/api/auth/login`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email, password }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok || !json.access_token) {
+        throw new Error(json.detail || "Correo o contraseña incorrectos.");
+      }
+      setStoredToken(json.access_token);
+      setUser(json.user ? toCompatUser(json.user) : null);
+      return;
+    }
+
+    const supabase = createClient();
     const { error } = await supabase.auth.signInWithPassword({
       email,
       password,
@@ -83,13 +151,19 @@ export function AuthProvider({ children }: Props) {
     if (error) throw error;
   };
 
-  // 🔥 LOGOUT
   const signOut = async () => {
+    if (USE_POSTGRES_API) {
+      clearStoredToken();
+      setUser(null);
+      return;
+    }
+
+    const supabase = createClient();
     const { error } = await supabase.auth.signOut();
     if (error) throw error;
   };
 
-  const role = getRoleFromUser(user)
+  const role = getRoleFromUser(user);
 
   return (
     <AuthContext.Provider value={{ user, loading, role, signIn, signOut }}>
@@ -106,4 +180,4 @@ export function useAuth() {
   }
 
   return context;
-}
+}
