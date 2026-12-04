@@ -6,6 +6,10 @@
 # =============================================================================
 set -euo pipefail
 
+# En Git Bash (Windows) evita que rutas del contenedor como /tmp/simulacro.dump
+# se conviertan en rutas de Windows al pasarlas a docker.
+export MSYS_NO_PATHCONV=1
+
 COMPOSE_FILE="${COMPOSE_FILE:-infra/docker-compose.simulacro.yml}"
 PROJECT_NAME="vint-simulacro"
 RESPALDOS_LOGICOS="${RESPALDOS_LOGICOS:-./respaldos/logicos}"
@@ -39,8 +43,12 @@ PGDB="${POSTGRES_DB:-vint_db}"
 
 echo "[simulacro] Copiando dump al contenedor aislado y ejecutando pg_restore..."
 docker cp "$LATEST_DUMP" "${CONTAINER_ID}:/tmp/simulacro.dump"
-docker exec "$CONTAINER_ID" pg_restore \
-    -U "$PGUSER" -d "$PGDB" --clean --if-exists --no-owner --no-privileges /tmp/simulacro.dump || true
+if docker exec "$CONTAINER_ID" pg_restore \
+    -U "$PGUSER" -d "$PGDB" --clean --if-exists --no-owner --no-privileges /tmp/simulacro.dump; then
+    echo "[simulacro] pg_restore terminó sin errores."
+else
+    echo "[simulacro] AVISO: pg_restore reportó errores (ver arriba). Revisa si son solo avisos de objetos inexistentes."
+fi
 
 echo "[simulacro] Verificando tablas restauradas:"
 docker exec "$CONTAINER_ID" psql -U "$PGUSER" -d "$PGDB" -c "

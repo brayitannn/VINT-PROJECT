@@ -75,7 +75,8 @@ psql_supabase -c "\copy (
 ) TO '${OUT_DIR}/staging_auth_users.csv' WITH (FORMAT csv, HEADER true, ENCODING 'UTF8')"
 
 echo "[extraer] 2/3 Exportando tablas de negocio -> ${DATOS_DIR}/"
-while IFS='|' read -r fase tabla columnas filtro; do
+# Se lee por el descriptor 3: "docker run -i" consumiría la entrada estándar del bucle.
+while IFS='|' read -r fase tabla columnas filtro <&3; do
     case "$fase" in ''|\#*) continue ;; esac
     existe="$(psql_supabase -At -c "SELECT to_regclass('${tabla}') IS NOT NULL")"
     if [ "$existe" != "t" ]; then
@@ -85,7 +86,7 @@ while IFS='|' read -r fase tabla columnas filtro; do
     psql_supabase -c "\copy (SELECT ${columnas} FROM ${tabla}) TO '${DATOS_DIR}/${tabla}.csv' WITH (FORMAT csv, HEADER true, ENCODING 'UTF8')"
     filas="$(($(wc -l < "${DATOS_DIR}/${tabla}.csv") - 1))"
     echo "  [OK] ${tabla}: ${filas} fila(s) (líneas CSV)"
-done < "$TABLAS_FILE"
+done 3< "$TABLAS_FILE"
 
 echo "[extraer] 3/3 Descargando Supabase Storage (buckets: prendas, avatars)..."
 PYTHON_BIN="$(command -v python3 || command -v python || true)"
