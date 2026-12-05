@@ -22,8 +22,13 @@ export async function POST(req: NextRequest) {
       forward.append('bucket', 'avatars')
       forward.append('user_id', userId || 'anon')
 
+      const authorization = req.headers.get('authorization')
+      if (!authorization) {
+        return NextResponse.json({ error: 'Inicia sesión para subir imágenes.' }, { status: 401 })
+      }
       const apiRes = await fetch(`${apiBaseUrl}/api/media/upload`, {
         method: 'POST',
+        headers: { Authorization: authorization },
         body: forward,
       })
       const apiJson = await apiRes.json().catch(() => ({}))

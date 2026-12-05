@@ -38,3 +38,13 @@ export function clearStoredToken(): void {
     window.localStorage.removeItem(TOKEN_STORAGE_KEY);
   } catch {}
 }
+
+/**
+ * Cabecera Authorization con el JWT de VINT-API (solo en modo postgres).
+ * En modo supabase devuelve {} y las peticiones quedan igual que antes.
+ */
+export function apiAuthHeaders(): Record<string, string> {
+  if (!USE_POSTGRES_API) return {};
+  const token = getStoredToken();
+  return token ? { Authorization: `Bearer ${token}` } : {};
+}

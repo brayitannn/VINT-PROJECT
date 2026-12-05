@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useState, useRef } from 'react'
+import { apiAuthHeaders } from '@/lib/api'
 import { Search, ChevronDown, Check, Tag } from 'lucide-react'
 import { useAuth } from '@/context/AuthContext'
 import type { Product, ProductInsert, ProductUpdate, ProductStatus } from '@/types/product'
@@ -234,6 +235,7 @@ export function ProductModal({ open, product, onClose, onSubmit, categories: ini
 
       const res = await fetch('/api/prendas/upload', {
         method: 'POST',
+        headers: apiAuthHeaders(),
         body: formData,
       })
 
