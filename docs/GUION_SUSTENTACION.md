@@ -105,7 +105,7 @@ Debe responder `OK`.
 > "La validación compara conteos por tabla, sumas de control de precios y totales, toma una muestra aleatoria y busca relaciones rotas: deben ser cero."
 
 Mostrar la captura `02_apply_reporte.png`:
-> "Así se vio la carga: por cada tabla, cuántas filas venían de Supabase y cuántas se cargaron. Se migraron completos los 61 usuarios, las 239 prendas y los 187 pedidos *(ajustar con los números reales de tu captura)*. Solo se descartaron 6 favoritos y 1 notificación de cuentas que ya habían sido borradas en Supabase, porque romperían la integridad, y quedan reportadas, no se pierden en silencio."
+> "Así se vio la carga: por cada tabla, cuántas filas venían de Supabase y cuántas se cargaron. Se migraron completas 21 tablas: 239 prendas con sus 318 imágenes, 187 pedidos, 11 facturas, 16 categorías, 19 marcas y 38 mensajes. Quedaron 64 usuarios: los 61 perfiles más 3 cuentas que no tenían perfil; las 23 cuentas reales conservan su contraseña. También se copiaron las 48 imágenes de Storage. Solo se descartaron 6 favoritos y 1 notificación de cuentas que ya habían sido borradas en Supabase, porque romperían la integridad, y quedan reportadas, no se pierden en silencio. La validación dio cero relaciones rotas."
 
 Abrir en el navegador `http://localhost:8000/health`:
 > "La API ya trabaja sobre PostgreSQL: responde que la base de datos está conectada."
@@ -160,6 +160,8 @@ docker compose -f capacitacion/docker-compose.yml -p vint-capacitacion down -v
 | ¿Cómo se sabe que el respaldo no está corrupto? | Cada `.dump` tiene su SHA-256 y se verifica antes de restaurar. |
 | ¿Qué pasa si la migración falla? | Cada fase se deshace sola; Supabase sigue intacto y existe el plan de reversión. |
 | ¿Los usuarios deben cambiar la contraseña? | No: se migra el hash bcrypt tal cual. |
+| ¿Por qué solo 23 usuarios tienen contraseña si hay 64? | Son las 23 cuentas reales de Supabase Auth. Los otros perfiles son datos de demostración que tampoco tenían cuenta en Supabase; se conservan porque tienen prendas asociadas. Las 2 cuentas de prueba se desactivaron, no se borraron. |
+| ¿Se puede revertir la migración? | Sí: `migrar.sh --rollback` ejecuta `1_down.sql` en el destino, y Supabase nunca se modifica (solo se lee). |
 | ¿Por qué se descartaron algunas filas? | Eran de cuentas ya borradas en Supabase; cargarlas rompería la integridad. Quedan reportadas. |
 | ¿Por qué no está migrada la web? | Se planificó por fases para reducir el riesgo; la fase 1 (datos y API) es la base de la fase 2. |
 | ¿Cómo se protegen los datos personales en la capacitación? | Se usan datos ficticios en un entorno aislado (Ley 1581). |

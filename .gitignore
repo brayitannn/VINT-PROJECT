@@ -55,3 +55,6 @@ migraciones/datos/
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# Capturas de la sustentación (muestran correos reales de usuarios)
+/evidencias/
