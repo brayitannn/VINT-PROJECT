@@ -9,7 +9,7 @@ services:
       POSTGRES_DB: ${POSTGRES_DB:-vint_capacitacion}
       TZ: ${TZ:-America/Bogota}
     ports:
-      - "${CAPACITACION_PORT:-5434}:5432"
+      - "127.0.0.1:${CAPACITACION_PORT:-5434}:5432"
     volumes:
       - pgdata_capacitacion:/var/lib/postgresql/data
       - ../migraciones/1_up.sql:/docker-entrypoint-initdb.d/01_schema.sql:ro

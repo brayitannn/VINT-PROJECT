@@ -8,7 +8,7 @@ services:
       POSTGRES_DB: ${POSTGRES_DB:-vint_db}
       TZ: ${TZ:-America/Bogota}
     ports:
-      - "${SIMULACRO_PORT:-5433}:5432"
+      - "127.0.0.1:${SIMULACRO_PORT:-5433}:5432"
     volumes:
       - pgdata_simulacro:/var/lib/postgresql/data
     healthcheck:

@@ -347,7 +347,8 @@ SELECT
     u.correo                                                       AS correo_vendedor,
     u.username                                                     AS username_vendedor,
     u.id_auth_supabase                                             AS id_auth_vendedor,
-    i.url_imagen                                                   AS imagen_principal
+    i.url_imagen                                                   AS imagen_principal,
+    u.avatar_url                                                   AS avatar_vendedor
 FROM catalogo.prendas p
 LEFT JOIN catalogo.categorias       cat ON cat.id_categoria     = p.id_categoria
 LEFT JOIN catalogo.marcas           m   ON m.id_marca           = p.id_marca

@@ -56,12 +56,12 @@ SELECT id_usuario, id_auth_supabase, correo, primer_nombre, primer_apellido, id_
        (password_hash IS NOT NULL AND password_hash <> '') AS tiene_hash_bcrypt
 FROM seguridad.usuarios
 ORDER BY RANDOM()
-LIMIT 5;
+LIMIT 20;
 
 SELECT id_prenda, titulo, precio, estado_publicacion, id_usuario, id_categoria, id_marca, id_estado_prenda
 FROM catalogo.prendas
 ORDER BY RANDOM()
-LIMIT 5;
+LIMIT 20;
 
 \echo '=== 4. DETECCION DE LLAVES FORANEAS HUERFANAS E INCONSISTENCIAS ==='
 SELECT 'prendas_sin_usuario' AS chequeo, COUNT(*) AS anomalias

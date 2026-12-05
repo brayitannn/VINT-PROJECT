@@ -9,7 +9,7 @@ services:
       POSTGRES_DB: ${POSTGRES_DB:-vint_db}
       TZ: ${TZ:-America/Bogota}
     ports:
-      - "${POSTGRES_PORT:-5432}:5432"
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
       - ${RESPALDOS_DIR:-../respaldos}/wal:/wal
@@ -81,7 +81,7 @@ services:
     environment:
       DB_BACKEND: postgres
       DATABASE_URL: postgresql://${POSTGRES_USER:-vint_admin}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-vint_db}
-      JWT_SECRET: ${JWT_SECRET:-cambiar_por_secreto_seguro_en_env}
+      JWT_SECRET: ${JWT_SECRET:?Defina JWT_SECRET en infra/.env}
       FRONTEND_URL: ${FRONTEND_URL:-http://localhost:3000}
       MEDIA_DIR: /media
       MEDIA_BASE_URL: /media

@@ -16,13 +16,17 @@ if [ -f "$PG_HBA" ]; then
 local   all             all                                     scram-sha-256
 host    all             all             127.0.0.1/32            scram-sha-256
 host    all             all             ::1/128                 scram-sha-256
-host    all             all             0.0.0.0/0               scram-sha-256
+host    all             all             10.0.0.0/8              scram-sha-256
+host    all             all             172.16.0.0/12           scram-sha-256
+host    all             all             192.168.0.0/16          scram-sha-256
 
 # Soporte para replicación y respaldos físicos (pg_basebackup)
 local   replication     all                                     scram-sha-256
 host    replication     all             127.0.0.1/32            scram-sha-256
 host    replication     all             ::1/128                 scram-sha-256
-host    replication     all             0.0.0.0/0               scram-sha-256
+host    replication     all             10.0.0.0/8              scram-sha-256
+host    replication     all             172.16.0.0/12           scram-sha-256
+host    replication     all             192.168.0.0/16          scram-sha-256
 EOF
 fi
 
