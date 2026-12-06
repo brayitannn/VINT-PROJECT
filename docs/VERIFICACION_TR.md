@@ -213,3 +213,45 @@
 4. **Datos operativos para los documentos:** tamaño real de la BD y de Storage (MB), conteos por tabla en Supabase, URL de producción de la API (¿Render o Railway?), URL de staging, y fecha, hora y duración de la ventana de corte.
 5. **Servidor de correo** para recuperar contraseña en modo PostgreSQL (Gmail SMTP, Resend, etc.).
 6. **Dónde están los documentos TR-01 a TR-04** (no están en el repo), para contrastar campos `[...]` concretos.
+
+---
+
+## 9. Estado final antes de la sustentación (06/12/2026)
+
+### Ejecución real (ya no es una simulación)
+La migración, el respaldo y la restauración se ejecutaron en PostgreSQL 17 con Docker, en el equipo local que hace de servidor de ensayo.
+
+| Verificación | Resultado |
+|---|---|
+| `migrar.sh --extract` | 21 tablas y 48 archivos de Storage (31 de prendas y 17 avatares) |
+| `migrar.sh --apply` | 1.100 de 1.107 filas cargadas. 7 descartadas de forma controlada (6 favoritos y 1 notificación de cuentas borradas), 0 por error. 23 cuentas con hash bcrypt, 2 cuentas de prueba desactivadas |
+| `migrar.sh --validate` | 0 llaves foráneas huérfanas y 0 URLs apuntando a Supabase. Informativos: 11 pedidos con la prenda borrada y 35 perfiles sin cuenta de Auth |
+| Σ precios de prendas (origen = destino) | $18.186.600 = $18.186.600 |
+| Σ total de pedidos | Origen $17.969.100 (188) frente a destino $17.894.100 (187). La diferencia es 1 pedido creado después de la extracción |
+| 20 registros al azar por tabla | Prendas 20/20, pedidos 20/20, usuarios 19/20 (el restante, vinculado por correo como estaba previsto) |
+| Hash bcrypt | 23/23 idénticos |
+| `/media` | 48/48 archivos y 18/18 URLs referenciadas con HTTP 200 |
+| Respaldo lógico, SHA-256 y simulacro de restauración | OK: 23 tablas restauradas en un entorno aislado |
+| Clon limpio desde GitHub | 0 archivos con CRLF, Compose válido, `--dry-run` y simulacro OK, imagen de la API construida (ver "Instalación desde cero" en `infra/README.md`) |
+| Objetos exclusivos de Supabase excluidos | 193: 8 esquemas, 3 roles, 5 extensiones, 146 GRANT, 28 políticas RLS y 3 funciones o triggers con `auth.*` |
+
+### Errores del plan de cierre (`docs/PLAN_FIN_DE_SEMANA.md`)
+
+| ID | Estado |
+|---|---|
+| E1 Vercel y recuperación de contraseña | ✅ Producción desde `main`, recuperación probada de punta a punta |
+| E2 Claves filtradas en el historial | ⚠️ Las claves nuevas (`sb_publishable_` y `sb_secret_`) ya se usan en Vercel, Render, local y la app móvil. **Pendiente para después de la sustentación:** desactivar las claves *legacy* en Supabase (la `service_role` filtrada sigue activa) y renovar el token de Mercado Pago |
+| E3 API de Render desactualizada | ⏳ El backend PostgreSQL está en la rama `feature/backend-postgres` de `api-vint`; se une a `develop` después de la sustentación |
+| E4 Subida de imágenes sin sesión | ✅ Token obligatorio y validación de la firma de la imagen |
+| E5 Base expuesta y `JWT_SECRET` débil | ✅ Puertos en `127.0.0.1`, `pg_hba` limitado a redes privadas, `JWT_SECRET` obligatorio |
+| E6 Borrado de usuarios con llaves foráneas | ✅ Se desactiva en lugar de fallar |
+| E7 Avatar en la vista del catálogo | ✅ |
+| E8 Diferencias entre documento y código | ✅ Muestreo de 20 filas; TR-01 y TR-02 actualizados |
+| E9 PITR | ⏳ Programado para el 13/12/2026 con el respaldo base del 06/12 |
+| E10 Clon limpio | ✅ |
+
+### Fase 2 (planificada, fuera del alcance de la sustentación)
+- La web y la app móvil dejan el SDK de Supabase. Ya está el modo dual (`NEXT_PUBLIC_DB_BACKEND`) y el catálogo de Explorar pasa por la API.
+- Recuperación de contraseña en la API, con servicio de correo.
+- Reemplazo de Realtime (chat y notificaciones).
+- Despliegue en una VM en la nube con el mismo `infra/docker-compose.yml` y corte con escrituras congeladas.

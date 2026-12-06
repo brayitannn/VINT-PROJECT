@@ -1,5 +1,34 @@
 # Infraestructura PostgreSQL 17 y Respaldos VINT (`TR-01`)
 
+## Instalación desde cero (equipo o VM nueva)
+
+Probado el 06/12/2026 en un clon limpio. Requiere Git y Docker (Docker Desktop en Windows, con WSL 2).
+
+1. **Clonar los dos repositorios.** La carpeta `api-vint/` del repositorio principal **llega vacía**: es una referencia a otro repositorio. Hay que clonar la API dentro de ella, en la rama que tiene el backend PostgreSQL:
+   ```bash
+   git clone -b develop https://github.com/brayitannn/VINT-PROJECT.git vint
+   cd vint
+   rmdir api-vint
+   git clone -b feature/backend-postgres https://github.com/cristianjordan0307/api-vint.git api-vint
+   ```
+   La rama `develop` de `api-vint` todavía **no** tiene el modo PostgreSQL (`/health`, `db_postgres.py`): con ella la API no arranca en este entorno.
+2. **Crear `infra/.env`** a partir de `infra/.env.example`. Hay que reemplazar todos los valores `CAMBIAR...`:
+   - `POSTGRES_PASSWORD`: una contraseña larga.
+   - `JWT_SECRET`: aleatorio, de 32 caracteres o más. Si falta o se deja el de ejemplo, ni Compose ni la API arrancan.
+   - `SUPABASE_*`: solo hacen falta para extraer los datos.
+   ```bash
+   cp infra/.env.example infra/.env
+   ```
+3. **Levantar los servicios:**
+   ```bash
+   docker compose -f infra/docker-compose.yml up -d db backup
+   docker compose -f infra/docker-compose.yml --profile app up -d --build api
+   docker ps          # vint_db y vint_api deben quedar "healthy"
+   ```
+4. **Verificar:** `./migraciones/migrar.sh --dry-run`, y luego la migración y el simulacro, como se describe más abajo.
+
+La base solo se publica en `127.0.0.1` (puerto `POSTGRES_PORT`). Desde otra máquina se accede por la API o por un túnel SSH, nunca abriendo el puerto 5432.
+
 ## Estructura
 - `docker-compose.yml`: Servicios `db` (`postgres:17-alpine`, contenedor `vint_db`) con WAL archiving para PITR y `backup` (`vint_backup`) con `crond` a las `07:00 UTC` (`02:00 COT`).
 - `docker-compose.simulacro.yml`: Entorno aislado para simulacros (`-p vint-simulacro`, puerto `5433`).
