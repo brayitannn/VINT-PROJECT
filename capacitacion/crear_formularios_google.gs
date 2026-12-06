@@ -14,7 +14,8 @@
  * Solo pide nombre y rol: ningún dato personal adicional (Ley 1581 de 2012).
  */
 
-const ROLES = ['Comprador', 'Vendedor', 'Administrador', 'Técnico / DBA'];
+// El rol Administrador (incluye operador / soporte) lo demuestra el facilitador: no se ofrece aquí.
+const ROLES = ['Comprador', 'Vendedor', 'Técnico / DBA'];
 
 // Cuestionario (igual en el pre-test y en el post-test). La opción correcta tiene correcta: true.
 const PREGUNTAS = [
@@ -60,10 +61,11 @@ const PREGUNTAS = [
   },
 ];
 
+// Alineada con la Figura 1 del TR-04: claridad, pertinencia, material, duración y aplicabilidad.
 const ENCUESTA = [
-  'La explicación fue clara y fácil de seguir.',
-  'Lo que aprendí me sirve para usar VINT en mi rol.',
-  'El entorno de práctica funcionó bien y me permitió practicar.',
+  'La explicación del facilitador fue clara y fácil de seguir.',
+  'El contenido es pertinente para usar VINT en mi rol.',
+  'El material de apoyo (lista de chequeo y guía) fue útil.',
   'El tiempo de la sesión fue adecuado.',
   'Me siento capaz de hacer mis tareas en VINT sin ayuda.',
 ];
