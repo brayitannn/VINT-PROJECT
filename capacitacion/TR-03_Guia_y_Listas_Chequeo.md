@@ -1,13 +1,13 @@
 # Guía de capacitación y listas de chequeo (`TR-03`)
 
-**Sesión única, presencial, de 75 minutos, con 4 roles.** Fecha: `[dd/12/2026]` · Participantes: `[n]` · Facilitador: `[nombre]`
+**Sesión única, presencial, de 75 minutos, con 4 roles.** Fecha: **06/12/2026** · Participantes: **4** (2 compradores, 1 vendedor, 1 técnico) · Facilitador: `[nombre]`
 
 | Rol | Quién lo ejecuta | Dónde | Datos |
 |---|---|---|---|
-| A — Comprador | Participante | Web de producción `vint-project.vercel.app` | Solo cuentas de prueba creadas para la sesión y desactivadas al final |
-| B — Vendedor | Participante | Web de producción `vint-project.vercel.app` | Solo cuentas de prueba creadas para la sesión y desactivadas al final |
+| A — Comprador | 2 participantes (A1 y A2) | Web de producción `vint-project.vercel.app` | Solo cuentas de prueba creadas para la sesión y desactivadas al final |
+| B — Vendedor | 1 participante | Web de producción `vint-project.vercel.app` | Solo cuentas de prueba creadas para la sesión y desactivadas al final |
 | C — Administrador (incluye operador / soporte) | **El facilitador lo demuestra** con su sesión de administrador | Web de producción, panel `/dashboard/admin` | Solo se buscan y se muestran las cuentas de prueba de la sesión |
-| D — Técnico / DBA | Participante | Entorno aislado `vint-capacitacion` (Docker, solo local) | Datos ficticios `@vint-demo.local` |
+| D — Técnico / DBA | 1 participante | Entorno aislado `vint-capacitacion` (Docker, solo local) | Datos ficticios `@vint-demo.local` |
 
 **Por qué hay estas reglas (Ley 1581 de 2012):**
 - La web `vint-project.vercel.app` es **producción**: sigue conectada a Supabase con datos reales.
@@ -139,20 +139,20 @@ Fecha: ___/12/2026 · Lugar: __________ · Modalidad: presencial · Facilitador:
 - [ ] A2. Explorar el catálogo y filtrar por categoría, talla, género y rango de precio.
 - [ ] A3. Abrir el detalle de una prenda.
 - [ ] A4. Agregar una prenda a favoritos y quitarla (`/favoritos`).
-- [ ] A5. Enviar un mensaje al vendedor de la prenda que publicó el rol B.
-- [ ] A6. Comprar la prenda del rol B con el checkout simulado y ver el pedido en "Mis compras".
+- [ ] A5. Enviar un mensaje al vendedor de **tu** prenda de prueba: el comprador 1 usa la PRUEBA 1 y el comprador 2 la PRUEBA 2.
+- [ ] A6. Comprar **tu** prenda de prueba con el checkout simulado y ver el pedido en "Mis compras".
 - [ ] A7. Cancelar el pedido y comprobar que la prenda vuelve a estar disponible.
 
-Solo se interactúa con la prenda del rol B: no se escribe ni se compra a vendedores reales.
+Cada comprador solo interactúa con su prenda de prueba del rol B: no se escribe ni se compra a vendedores reales.
 
 **Rol B — Vendedor** (participante, en `https://vint-project.vercel.app`)
 - [ ] B1. Registrarse como **vendedor**, con nombre `Prueba Cap …` y correo `tucorreo+vintcap@gmail.com`.
-- [ ] B2. Publicar una prenda (título que empiece por "PRUEBA"): categoría, marca (probar la opción "Otra"), talla, condición y precio.
-- [ ] B3. Subir la imagen principal (una foto de una prenda, sin personas) y comprobar que se ve en el catálogo.
-- [ ] B4. Editar el precio y pausar o reactivar la prenda.
-- [ ] B5. Responder el mensaje del comprador.
+- [ ] B2. Publicar **dos** prendas, una para cada comprador, con títulos "PRUEBA 1 …" y "PRUEBA 2 …": categoría, marca (probar la opción "Otra"), talla, condición y precio.
+- [ ] B3. Subir la imagen principal de cada una (fotos de prendas, sin personas) y comprobar que se ven en el catálogo.
+- [ ] B4. Editar el precio de una de ellas y pausarla y reactivarla. Hacerlo **antes** de que los compradores las compren.
+- [ ] B5. Responder los mensajes de los dos compradores.
 - [ ] B6. Revisar el panel del vendedor y descargar el reporte de ventas en PDF y en Excel.
-- [ ] B7. Al cierre, **pausar o eliminar** la prenda de prueba.
+- [ ] B7. Al cierre, **pausar o eliminar** las dos prendas de prueba.
 
 **Rol C — Administrador, incluye operador / soporte** (lo demuestra el facilitador con su sesión de administrador)
 - [ ] C1. Antes de proyectar, abrir `/dashboard/admin` y escribir `vintcap` en el buscador.
@@ -187,9 +187,10 @@ Durante toda la demostración: no se proyecta la lista completa, ni la búsqueda
 
 | Participante | Rol | Ítems completados (ej. A1–A7) | ¿Sin ayuda? (ítems donde ayudaste) | Incidentes (falla que impidió terminar una tarea) | Tiempo `real` del simulacro (solo D) |
 |---|---|---|---|---|---|
-| | | __ / __ | | | |
-| | | __ / __ | | | |
-| | | __ / __ | | | |
+| | Comprador 1 | __ / 7 | | | — |
+| | Comprador 2 | __ / 7 | | | — |
+| | Vendedor | __ / 7 | | | — |
+| | Técnico / DBA | __ / 7 | | | |
 
 Totales por rol: A = 7 ítems · B = 7 ítems · D = 7 ítems. El rol C no se evalúa: es una demostración.
 
@@ -199,7 +200,7 @@ Totales por rol: A = 7 ítems · B = 7 ítems · D = 7 ítems. El rol C no se ev
 
 ### E.1 Datos generales y Tabla 1
 
-- **Fecha:** `[dd/12/2026]` · **Horario:** `[inicio]` – `[fin]` · **Modalidad:** presencial · **Facilitador:** `[nombre]`
+- **Fecha:** 06/12/2026 · **Horario:** `[inicio]` – `[fin]` · **Modalidad:** presencial · **Facilitador:** `[nombre]`
 - **Entornos:**
   - Roles A y B: web de producción, solo con cuentas de prueba `+vintcap` creadas y desactivadas en la sesión.
   - Rol C: demostración del facilitador sobre esas mismas cuentas.
@@ -210,11 +211,11 @@ Totales por rol: A = 7 ítems · B = 7 ítems · D = 7 ítems. El rol C no se ev
 
 | Rol | Fecha | Convocados | Asistentes | % asistencia |
 |---|---|---|---|---|
-| Comprador | `[fecha]` | `[n]` | `[n]` | `[asistentes ÷ convocados × 100]` |
-| Vendedor | `[fecha]` | `[n]` | `[n]` | `[%]` |
-| Administrador (incluye operador / soporte) | `[fecha]` | — | — | Demostrado por el facilitador |
-| Técnico / DBA | `[fecha]` | `[n]` | `[n]` | `[%]` |
-| **Total participantes** | | `[n]` | `[n]` | `[%]` |
+| Comprador | 06/12/2026 | 2 | `[n]` | `[asistentes ÷ 2 × 100]` |
+| Vendedor | 06/12/2026 | 1 | `[n]` | `[%]` |
+| Administrador (incluye operador / soporte) | 06/12/2026 | — | — | Demostrado por el facilitador |
+| Técnico / DBA | 06/12/2026 | 1 | `[n]` | `[%]` |
+| **Total participantes** | 06/12/2026 | 4 | `[n]` | `[%]` |
 
 ### E.2 Metas e indicadores
 
@@ -229,7 +230,7 @@ Totales por rol: A = 7 ítems · B = 7 ítems · D = 7 ítems. El rol C no se ev
 
 > **Nivel 1 — Reacción.** El promedio de satisfacción fue `[x,x]` / 5,0. Por dimensión: claridad del facilitador `[x,x]`, pertinencia del contenido `[x,x]`, material de apoyo `[x,x]`, duración `[x,x]` y aplicabilidad `[x,x]` (Figura 1). Meta ≥ 4,0: `[cumplida / no cumplida]`.
 
-> **Nivel 2 — Aprendizaje.** El puntaje promedio pasó de `[x,x]` / 5 (`[x] %`) en el pre-test a `[x,x]` / 5 (`[x] %`) en el post-test, una mejora de `[x]` puntos. Aprobaron el post-test (≥ 4/5) `[n]` de `[n]` participantes (`[x] %`). El cumplimiento promedio de la lista de chequeo fue de `[x] %`. Meta (≥ 80 % de aprobación con mejora frente al pre-test): `[cumplida / no cumplida]`.
+> **Nivel 2 — Aprendizaje.** El puntaje promedio pasó de `[x,x]` / 5 (`[x] %`) en el pre-test a `[x,x]` / 5 (`[x] %`) en el post-test, una mejora de `[x]` puntos. Aprobaron el post-test (≥ 4/5) `[n]` de 4 participantes (`[x] %`). El cumplimiento promedio de la lista de chequeo fue de `[x] %`. Meta (≥ 80 % de aprobación con mejora frente al pre-test): `[cumplida / no cumplida]`.
 
 > **Nivel 3 — Comportamiento.** Tareas clave hechas sin ayuda durante la sesión:
 > - El comprador completó y canceló un pedido: `[Sí/No]`.
@@ -259,7 +260,7 @@ Si las letras de los anexos A, D y E no coinciden con las de tu documento, conse
 ## Checklist de preparación del día
 
 **La víspera o en la mañana**
-- [ ] Confirmar participantes y roles. Necesitas como mínimo un comprador, un vendedor y un técnico.
+- [ ] Participantes confirmados: 2 compradores, 1 vendedor y 1 técnico. Con 4 personas, la meta de aprobación (≥ 80 %) exige que **los 4** aprueben, porque 3 de 4 es 75 %.
 - [ ] Pedir a A y B que traigan su celular o computador con acceso a su Gmail, para confirmar el registro.
 - [ ] Formularios (ver D.1 y D.2):
   - [ ] **Formulario 2:** los 5 ítems de escala dicen exactamente lo de D.1, en ese orden, y está la pregunta abierta.

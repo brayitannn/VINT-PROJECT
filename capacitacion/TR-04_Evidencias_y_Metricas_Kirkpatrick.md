@@ -5,7 +5,7 @@ Cómo calcular cada valor y textos listos para completar: [TR-03_Guia_y_Listas_C
 ## 1. Datos generales de la sesión
 - **Proyecto:** VINT (Ficha 3278641 — SENA CEET)
 - **Formato:** una sola sesión presencial de 75 minutos, con 4 roles
-- **Fecha de ejecución:** `[dd/mm/aaaa]` · **Horario:** `[hh:mm]` – `[hh:mm]`
+- **Fecha de ejecución:** 06/12/2026 · **Horario:** `[hh:mm]` – `[hh:mm]`
 - **Facilitador / responsable:** `[Nombre completo]`
 - **Entornos:**
   - Comprador y vendedor: web de producción, solo con cuentas de prueba `+vintcap` creadas y desactivadas en la sesión.
@@ -15,10 +15,10 @@ Cómo calcular cada valor y textos listos para completar: [TR-03_Guia_y_Listas_C
 ## 2. Tabla 1 — Asistencia por rol
 | Rol | Fecha | Convocados | Asistentes | % asistencia |
 |---|---|---|---|---|
-| Comprador | `[fecha]` | `[n]` | `[n]` | `[%]` |
-| Vendedor | `[fecha]` | `[n]` | `[n]` | `[%]` |
-| Administrador (incluye operador / soporte) | `[fecha]` | — | — | Demostrado por el facilitador |
-| Técnico / DBA | `[fecha]` | `[n]` | `[n]` | `[%]` |
+| Comprador | 06/12/2026 | 2 | `[n]` | `[%]` |
+| Vendedor | 06/12/2026 | 1 | `[n]` | `[%]` |
+| Administrador (incluye operador / soporte) | 06/12/2026 | — | — | Demostrado por el facilitador |
+| Técnico / DBA | 06/12/2026 | 1 | `[n]` | `[%]` |
 
 ## 3. Evaluación Kirkpatrick
 | Nivel | Meta | Resultado |
