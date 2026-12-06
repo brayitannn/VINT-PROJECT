@@ -4,7 +4,7 @@
 
 | Rol | Quién lo ejecuta | Dónde | Datos |
 |---|---|---|---|
-| A — Comprador | 2 participantes (A1 y A2) | Web de producción `vint-project.vercel.app` | Solo cuentas de prueba creadas para la sesión y desactivadas al final |
+| A — Comprador | 2 participantes (comprador 1 y comprador 2) | Web de producción `vint-project.vercel.app` | Solo cuentas de prueba creadas para la sesión y desactivadas al final |
 | B — Vendedor | 1 participante | Web de producción `vint-project.vercel.app` | Solo cuentas de prueba creadas para la sesión y desactivadas al final |
 | C — Administrador (incluye operador / soporte) | **El facilitador lo demuestra** con su sesión de administrador | Web de producción, panel `/dashboard/admin` | Solo se buscan y se muestran las cuentas de prueba de la sesión |
 | D — Técnico / DBA | 1 participante | Entorno aislado `vint-capacitacion` (Docker, solo local) | Datos ficticios `@vint-demo.local` |
