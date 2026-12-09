@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from 'react'
 import { createClient } from '@/lib/supabase/client'
-import { ArrowLeft, Settings, MapPin, Calendar, Star, Package, MessageCircle, UserPlus, MessageSquare, Trash2, Send, Check } from 'lucide-react'
+import { ArrowLeft, Settings, MapPin, Calendar, Package, MessageCircle, UserPlus, Check } from 'lucide-react'
 import Link from 'next/link'
 import { ProductCard, type Product } from '@/components/products/ProductCard'
 import { ProductDetailModal } from '@/components/products/ProductDetailModal'
@@ -33,158 +33,7 @@ export function StoreFront({ isOwner, sellerId, sellerEmail, sellerSlug }: Store
 
   const supabase = createClient()
   const { user } = useAuth()
-  const [activeTab, setActiveTab] = useState<'catalogo' | 'comentarios'>('catalogo')
-  const [comentarios, setComentarios] = useState<any[]>([])
-  const [nuevaCalificacion, setNuevaCalificacion] = useState(5)
-  const [nuevoComentario, setNuevoComentario] = useState('')
-  const [submittingComment, setSubmittingComment] = useState(false)
-  const [hoverRating, setHoverRating] = useState<number | null>(null)
   const [chatOpen, setChatOpen] = useState(false)
-
-  const sellerIdentifier = sellerId || sellerSlug || 'general';
-
-  const fetchComentarios = async () => {
-    try {
-      const { data, error } = await supabase
-        .from('vendedor_comentarios')
-        .select('*')
-        .eq('vendedor_id', sellerIdentifier)
-        .order('fecha', { ascending: false })
-
-      if (error) throw error;
-      
-      if (data && data.length > 0) {
-        setComentarios(data);
-      } else {
-        loadFromLocalStorage();
-      }
-    } catch (e) {
-      console.log('Error cargando de Supabase, usando localStorage:', e);
-      loadFromLocalStorage();
-    }
-  }
-
-  const loadFromLocalStorage = () => {
-    try {
-      const local = localStorage.getItem(`vint_comments_${sellerIdentifier}`);
-      if (local) {
-        const list = JSON.parse(local);
-        const realComments = Array.isArray(list) ? list.filter((c: any) => !c.id?.toString().startsWith('mock-')) : [];
-        setComentarios(realComments);
-        return;
-      }
-    } catch {}
-    setComentarios([]);
-  }
-
-  const handleSubmitComment = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!nuevoComentario.trim() || !user) return;
-
-    setSubmittingComment(true);
-
-    let autorNombre = user.user_metadata?.name || user.email?.split('@')[0] || 'Usuario Vint';
-    let autorAvatar = user.user_metadata?.avatar_url || null;
-
-    try {
-      let { data: perfil } = await supabase
-        .from('usuarios')
-        .select('primer_nombre, primer_apellido')
-        .eq('id_auth_supabase', user.id)
-        .maybeSingle()
-
-      if (!perfil) {
-        let res = await supabase.schema('seguridad').from('usuarios')
-          .select('primer_nombre, primer_apellido')
-          .eq('id_auth_supabase', user.id).maybeSingle()
-        perfil = res.data
-      }
-
-      if (perfil) {
-        autorNombre = `${perfil.primer_nombre} ${perfil.primer_apellido || ''}`.trim();
-      }
-    } catch (e) {
-      console.log('Error obteniendo perfil del autor:', e);
-    }
-
-    const nuevoObj = {
-      vendedor_id: sellerIdentifier,
-      autor_id: user.id,
-      autor_nombre: autorNombre,
-      autor_avatar: autorAvatar,
-      calificacion: nuevaCalificacion,
-      contenido: nuevoComentario,
-      fecha: new Date().toISOString()
-    };
-
-    try {
-      const { error } = await supabase
-        .from('vendedor_comentarios')
-        .insert([nuevoObj]);
-
-      if (error) throw error;
-      await fetchComentarios();
-    } catch (e) {
-      console.log('Error insertando en Supabase, guardando en localStorage:', e);
-      const local = localStorage.getItem(`vint_comments_${sellerIdentifier}`);
-      const list = local ? JSON.parse(local) : [];
-      const newCommentWithId = { ...nuevoObj, id: 'local-' + Date.now() };
-      const updatedList = [newCommentWithId, ...list];
-      localStorage.setItem(`vint_comments_${sellerIdentifier}`, JSON.stringify(updatedList));
-      setComentarios(updatedList);
-    }
-
-    setNuevoComentario('');
-    setNuevaCalificacion(5);
-    setSubmittingComment(false);
-  }
-
-  const handleDeleteComment = async (id: string, autorId?: string) => {
-    const isCommentAuthor = user && autorId === user.id;
-    if (!isCommentAuthor) {
-      alert("No tienes permiso para eliminar este comentario.");
-      return;
-    }
-
-    if (!confirm('¿Estás seguro de que deseas eliminar este comentario?')) return;
-
-    const isLocal = id.toString().startsWith('local-') || id.toString().startsWith('mock-');
-
-    if (isLocal) {
-      // Borrar directamente de localStorage y actualizar estado local
-      const local = localStorage.getItem(`vint_comments_${sellerIdentifier}`);
-      if (local) {
-        const list = JSON.parse(local);
-        const updatedList = list.filter((c: any) => c.id !== id);
-        localStorage.setItem(`vint_comments_${sellerIdentifier}`, JSON.stringify(updatedList));
-        setComentarios(updatedList);
-      }
-    } else {
-      // Borrar de Supabase
-      try {
-        const { error } = await supabase
-          .from('vendedor_comentarios')
-          .delete()
-          .eq('id', id);
-        
-        if (error) throw error;
-        await fetchComentarios();
-      } catch (e) {
-        console.log('Error borrando en Supabase, borrando de localStorage como fallback:', e);
-        const local = localStorage.getItem(`vint_comments_${sellerIdentifier}`);
-        if (local) {
-          const list = JSON.parse(local);
-          const updatedList = list.filter((c: any) => c.id !== id);
-          localStorage.setItem(`vint_comments_${sellerIdentifier}`, JSON.stringify(updatedList));
-          setComentarios(updatedList);
-        }
-      }
-    }
-  }
-
-  useEffect(() => {
-    void fetchComentarios();
-  }, [sellerIdentifier]);
 
   useEffect(() => {
     const fetchData = async () => {
@@ -490,11 +339,11 @@ export function StoreFront({ isOwner, sellerId, sellerEmail, sellerSlug }: Store
 
         .store-stats {
           display: grid;
-          grid-template-columns: repeat(3, 1fr);
+          grid-template-columns: repeat(2, 1fr);
           gap: 12px;
           margin-top: 20px;
           width: 100%;
-          max-width: 600px;
+          max-width: 420px;
         }
 
         .stat-block p { margin: 0; }
@@ -506,7 +355,6 @@ export function StoreFront({ isOwner, sellerId, sellerEmail, sellerSlug }: Store
           .store-avatar { left: 50%; transform: translateX(-50%); bottom: -50px; width: 100px; height: 100px; }
           .store-actions { margin-top: 24px; width: 100%; display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; }
           .store-stats { grid-template-columns: 1fr; width: 100%; max-width: 100%; }
-          .comments-grid { grid-template-columns: 1fr !important; gap: 24px !important; }
         }
 
         /* PREMIUM ACTIONS BUTTONS */
@@ -747,27 +595,6 @@ export function StoreFront({ isOwner, sellerId, sellerEmail, sellerSlug }: Store
               <div style={{ borderBottom: '1px solid var(--border)', margin: '20px 0' }} />
 
               <div className="store-stats">
-                {/* Calificación */}
-                <button
-                  type="button"
-                  onClick={() => {
-                    setActiveTab('comentarios');
-                    setTimeout(() => {
-                      document.getElementById('comentarios-tab-btn')?.scrollIntoView({ behavior: 'smooth' });
-                    }, 100);
-                  }}
-                  className="store-stat-card clickable"
-                  style={{ font: 'inherit' }}
-                >
-                  <span className="val">
-                    {comentarios.length > 0 ? (comentarios.reduce((acc, c) => acc + c.calificacion, 0) / comentarios.length).toFixed(1) : '5.0'} 
-                    <Star size={16} className="star-icon" />
-                  </span>
-                  <span className="lbl">
-                    Calificación
-                  </span>
-                </button>
-
                 {/* Prendas en Venta */}
                 <div className="store-stat-card">
                   <p className="val">
@@ -799,17 +626,6 @@ export function StoreFront({ isOwner, sellerId, sellerEmail, sellerSlug }: Store
                   >
                     <Settings size={18} /> Editar Perfil
                   </Link>
-                  <button
-                    onClick={() => {
-                      setActiveTab('comentarios');
-                      setTimeout(() => {
-                        document.getElementById('comentarios-tab-btn')?.scrollIntoView({ behavior: 'smooth' });
-                      }, 100);
-                    }}
-                    className="store-btn-secondary"
-                  >
-                    <MessageSquare size={18} /> Ver Comentarios
-                  </button>
                 </div>
               ) : (
                 <div style={{ display: 'flex', gap: 12 }}>
@@ -824,436 +640,74 @@ export function StoreFront({ isOwner, sellerId, sellerEmail, sellerSlug }: Store
                   >
                     <MessageCircle size={18} /> Contactar
                   </button>
-                  <button
-                    onClick={() => {
-                      setActiveTab('comentarios');
-                      setTimeout(() => {
-                        document.getElementById('comentarios-tab-btn')?.scrollIntoView({ behavior: 'smooth' });
-                      }, 100);
-                    }}
-                    className="store-btn-secondary"
-                  >
-                    <MessageSquare size={18} /> Comentarios
-                  </button>
                 </div>
               )}
             </div>
           </div>
         </div>
 
-        {/* Pestañas de Navegación y Contenido */}
+        {/* Catálogo de Prendas */}
         <div style={{ maxWidth: 1400, margin: '0 auto', padding: '48px 24px' }}>
-          
-          {/* Barra de Pestañas */}
           <div style={{
             display: 'flex',
             gap: 24,
             borderBottom: '1px solid var(--border)',
             marginBottom: 40,
           }}>
-            <button
-              onClick={() => setActiveTab('catalogo')}
+            <div
               style={{
-                background: 'none',
-                border: 'none',
-                borderBottom: activeTab === 'catalogo' ? '3px solid var(--accent)' : '3px solid transparent',
-                color: activeTab === 'catalogo' ? 'var(--text-primary)' : 'var(--text-muted)',
+                borderBottom: '3px solid var(--accent)',
+                color: 'var(--text-primary)',
                 fontSize: 18,
                 fontWeight: 700,
                 padding: '12px 8px',
-                cursor: 'pointer',
                 display: 'flex',
                 alignItems: 'center',
                 gap: 8,
-                transition: 'all 0.2s',
               }}
             >
               <Package size={20} />
               Prendas en Venta ({productos.length})
-            </button>
-            <button
-              onClick={() => setActiveTab('comentarios')}
-              id="comentarios-tab-btn"
-              style={{
-                background: 'none',
-                border: 'none',
-                borderBottom: activeTab === 'comentarios' ? '3px solid var(--accent)' : '3px solid transparent',
-                color: activeTab === 'comentarios' ? 'var(--text-primary)' : 'var(--text-muted)',
-                fontSize: 18,
-                fontWeight: 700,
-                padding: '12px 8px',
-                cursor: 'pointer',
-                display: 'flex',
-                alignItems: 'center',
-                gap: 8,
-                transition: 'all 0.2s',
-              }}
-            >
-              <MessageSquare size={20} />
-              Comentarios ({comentarios.length})
-            </button>
+            </div>
           </div>
 
-          {activeTab === 'catalogo' ? (
-            <div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 32 }}>
-                <div style={{ width: 40, height: 40, borderRadius: 12, background: 'rgba(139,94,60,0.1)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--accent)' }}>
-                  <Package size={20} />
-                </div>
-                <h2 style={{ fontFamily: "'Playfair Display', serif", fontSize: 28, fontWeight: 800, color: 'var(--text-primary)', margin: 0 }}>
-                  Catálogo de {isOwner ? 'Mis Publicaciones' : nombreCompleto}
-                </h2>
+          <div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 32 }}>
+              <div style={{ width: 40, height: 40, borderRadius: 12, background: 'rgba(139,94,60,0.1)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--accent)' }}>
+                <Package size={20} />
               </div>
-
-              {productos.length === 0 ? (
-                <div style={{ textAlign: 'center', padding: '80px 20px', background: 'var(--bg-primary)', borderRadius: 24, border: '1px dashed var(--border)' }}>
-                  <p style={{ fontSize: 20, fontWeight: 700, color: 'var(--text-primary)', margin: '0 0 8px' }}>El catálogo está vacío</p>
-                  <p style={{ fontSize: 15, color: 'var(--text-secondary)', margin: '0 0 24px' }}>
-                    {isOwner ? 'Aún no has publicado ninguna prenda para la venta.' : 'Este vendedor aún no ha publicado prendas.'}
-                  </p>
-                  {isOwner && (
-                    <Link href="/products?new=true" style={{ display: 'inline-block', padding: '12px 24px', borderRadius: 12, background: 'var(--accent)', color: 'white', textDecoration: 'none', fontWeight: 700 }}>
-                      Publicar mi primera prenda
-                    </Link>
-                  )}
-                </div>
-              ) : (
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(240px, 1fr))', gap: '24px' }}>
-                  {productos.map((prod) => (
-                    <div key={prod.id} style={{ position: 'relative' }}>
-                      <ProductCard product={prod} onOpen={setSelectedProduct} />
-                      {isEffectiveOwner && (
-                        <div style={{ position: 'absolute', top: 12, left: 12, background: 'rgba(0,0,0,0.7)', backdropFilter: 'blur(4px)', color: 'white', padding: '4px 10px', borderRadius: 8, fontSize: 11, fontWeight: 700, letterSpacing: 0.5, zIndex: 10, pointerEvents: 'none' }}>
-                          TU PUBLICACIÓN
-                        </div>
-                      )}
-                    </div>
-                  ))}
-                </div>
-              )}
+              <h2 style={{ fontFamily: "'Playfair Display', serif", fontSize: 28, fontWeight: 800, color: 'var(--text-primary)', margin: 0 }}>
+                Catálogo de {isOwner ? 'Mis Publicaciones' : nombreCompleto}
+              </h2>
             </div>
-          ) : (
-            <div style={{
-              display: 'grid',
-              gridTemplateColumns: '1fr 2fr',
-              gap: 40,
-              alignItems: 'start'
-            }} className="comments-grid">
-              
-              {/* Panel Izquierdo: Resumen y Formulario */}
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 32 }}>
-                
-                {/* Resumen de Calificaciones */}
-                <div style={{
-                  backgroundColor: 'var(--bg-card)',
-                  border: '1px solid var(--border)',
-                  borderRadius: 24,
-                  padding: 32,
-                  boxShadow: '0 4px 20px var(--shadow)'
-                }}>
-                  <h3 style={{ fontSize: 20, fontWeight: 800, color: 'var(--text-primary)', marginBottom: 20 }}>
-                    Resumen de valoraciones
-                  </h3>
-                  
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 20, marginBottom: 28 }}>
-                    <div style={{ fontSize: 48, fontWeight: 900, color: 'var(--text-primary)', lineHeight: 1 }}>
-                      {comentarios.length > 0 ? (comentarios.reduce((acc, c) => acc + c.calificacion, 0) / comentarios.length).toFixed(1) : '5.0'}
-                    </div>
-                    <div>
-                      <div style={{ display: 'flex', gap: 2, marginBottom: 4 }}>
-                        {[1, 2, 3, 4, 5].map((star) => {
-                          const avg = comentarios.length > 0 ? comentarios.reduce((acc, c) => acc + c.calificacion, 0) / comentarios.length : 5;
-                          return (
-                            <Star
-                              key={star}
-                              size={18}
-                              fill={star <= Math.round(avg) ? '#F59E0B' : 'transparent'}
-                              color={star <= Math.round(avg) ? '#F59E0B' : 'var(--text-muted)'}
-                            />
-                          );
-                        })}
-                      </div>
-                      <p style={{ fontSize: 14, color: 'var(--text-secondary)', margin: 0, fontWeight: 500 }}>
-                        Basado en {comentarios.length} {comentarios.length === 1 ? 'valoración' : 'valoraciones'}
-                      </p>
-                    </div>
-                  </div>
-                  
-                  {/* Desglose de estrellas */}
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-                    {[5, 4, 3, 2, 1].map((stars) => {
-                      const count = comentarios.filter(c => c.calificacion === stars).length;
-                      const percentage = comentarios.length > 0 ? (count / comentarios.length) * 100 : 0;
-                      return (
-                        <div key={stars} style={{ display: 'flex', alignItems: 'center', gap: 12, fontSize: 13 }}>
-                          <span style={{ minWidth: 48, fontWeight: 700, color: 'var(--text-secondary)', display: 'flex', alignItems: 'center', gap: 4 }}>
-                            {stars} <Star size={12} fill="#F59E0B" color="#F59E0B" />
-                          </span>
-                          <div style={{ flex: 1, height: 8, backgroundColor: 'var(--bg-secondary)', borderRadius: 999, overflow: 'hidden' }}>
-                            <div style={{ width: `${percentage}%`, height: '100%', backgroundColor: 'var(--accent)', borderRadius: 999, transition: 'width 0.3s' }} />
-                          </div>
-                          <span style={{ minWidth: 28, textAlign: 'right', fontWeight: 600, color: 'var(--text-muted)' }}>
-                            {count}
-                          </span>
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
 
-                {/* Formulario de Calificación */}
-                <div style={{
-                  backgroundColor: 'var(--bg-card)',
-                  border: '1px solid var(--border)',
-                  borderRadius: 24,
-                  padding: 32,
-                  boxShadow: '0 4px 20px var(--shadow)'
-                }}>
-                  <h3 style={{ fontSize: 20, fontWeight: 800, color: 'var(--text-primary)', marginBottom: 8 }}>
-                    Deja tu valoración
-                  </h3>
-                  
-                  {!user ? (
-                    <div style={{ textAlign: 'center', padding: '20px 0' }}>
-                      <p style={{ fontSize: 14, color: 'var(--text-secondary)', marginBottom: 16 }}>
-                        Debes iniciar sesión para escribir un comentario sobre este vendedor.
-                      </p>
-                      <Link
-                        href="/login"
-                        style={{
-                          display: 'inline-block',
-                          padding: '10px 20px',
-                          backgroundColor: 'var(--accent)',
-                          color: 'white',
-                          borderRadius: 12,
-                          fontWeight: 700,
-                          textDecoration: 'none',
-                          fontSize: 14,
-                          transition: 'all 0.2s'
-                        }}
-                        className="hover:scale-105"
-                      >
-                        Iniciar sesión
-                      </Link>
-                    </div>
-                  ) : isOwner ? (
-                    <p style={{ fontSize: 14, color: 'var(--text-secondary)', margin: 0, fontStyle: 'italic' }}>
-                      Esta es tu propia tienda. Los compradores calificarán tu servicio aquí.
-                    </p>
-                  ) : (
-                    <form onSubmit={handleSubmitComment} style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
-                      <div>
-                        <span id="store-rating-label" style={{ display: 'block', fontSize: 13, fontWeight: 700, color: 'var(--text-secondary)', marginBottom: 8, textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-                          Tu calificación
-                        </span>
-                        <div role="group" aria-labelledby="store-rating-label" style={{ display: 'flex', gap: 6 }}>
-                          {[1, 2, 3, 4, 5].map((star) => (
-                            <button
-                              key={star}
-                              type="button"
-                              aria-label={`Calificar con ${star} ${star === 1 ? 'estrella' : 'estrellas'}`}
-                              onClick={() => setNuevaCalificacion(star)}
-                              onMouseEnter={() => setHoverRating(star)}
-                              onMouseLeave={() => setHoverRating(null)}
-                              style={{
-                                background: 'none',
-                                border: 'none',
-                                cursor: 'pointer',
-                                padding: 2,
-                                transition: 'transform 0.1s'
-                              }}
-                              className="hover:scale-110"
-                            >
-                              <Star
-                                size={28}
-                                fill={(hoverRating !== null ? star <= hoverRating : star <= nuevaCalificacion) ? '#F59E0B' : 'transparent'}
-                                color={(hoverRating !== null ? star <= hoverRating : star <= nuevaCalificacion) ? '#F59E0B' : 'var(--border)'}
-                                style={{ transition: 'fill 0.1s, color 0.1s' }}
-                              />
-                            </button>
-                          ))}
-                        </div>
-                      </div>
-                      
-                      <div>
-                        <label htmlFor="store-comment-textarea" style={{ display: 'block', fontSize: 13, fontWeight: 700, color: 'var(--text-secondary)', marginBottom: 8, textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-                          Tu comentario
-                        </label>
-                        <textarea
-                          id="store-comment-textarea"
-                          value={nuevoComentario}
-                          onChange={(e) => setNuevoComentario(e.target.value)}
-                          placeholder="Escribe tu opinión sobre el vendedor, calidad de la prenda, velocidad de envío..."
-                          required
-                          rows={4}
-                          style={{
-                            width: '100%',
-                            padding: '14px 16px',
-                            borderRadius: 14,
-                            border: '1px solid var(--border)',
-                            backgroundColor: 'var(--bg-primary)',
-                            color: 'var(--text-primary)',
-                            fontSize: 14,
-                            outline: 'none',
-                            resize: 'none',
-                            lineHeight: 1.5,
-                            fontFamily: 'inherit'
-                          }}
-                        />
-                      </div>
-                      
-                      <button
-                        type="submit"
-                        disabled={submittingComment || !nuevoComentario.trim()}
-                        style={{
-                          display: 'inline-flex',
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                          gap: 8,
-                          padding: '12px 24px',
-                          borderRadius: 14,
-                          backgroundColor: 'var(--accent)',
-                          color: 'white',
-                          fontWeight: 700,
-                          border: 'none',
-                          cursor: 'pointer',
-                          fontSize: 14,
-                          transition: 'all 0.2s',
-                          boxShadow: '0 4px 12px rgba(139,94,60,0.2)'
-                        }}
-                        className="hover:scale-105"
-                      >
-                        <Send size={16} /> Enviar comentario
-                      </button>
-                    </form>
-                  )}
-                </div>
-              </div>
-
-              {/* Panel Derecho: Lista de Comentarios */}
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
-                <h3 style={{ fontSize: 22, fontWeight: 800, color: 'var(--text-primary)', marginBottom: 4 }}>
-                  Opiniones de la comunidad
-                </h3>
-                
-                {comentarios.length === 0 ? (
-                  <div style={{
-                    textAlign: 'center',
-                    padding: '60px 20px',
-                    background: 'var(--bg-card)',
-                    borderRadius: 24,
-                    border: '1px dashed var(--border)'
-                  }}>
-                    <p style={{ fontSize: 16, fontWeight: 700, color: 'var(--text-primary)', margin: '0 0 4px' }}>
-                      Sin comentarios aún
-                    </p>
-                    <p style={{ fontSize: 14, color: 'var(--text-muted)', margin: 0 }}>
-                      Sé el primero en valorar la tienda de {nombreCompleto}.
-                    </p>
-                  </div>
-                ) : (
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-                    {comentarios.map((comment) => {
-                      const commentDate = new Date(comment.fecha);
-                      const isCommentAuthor = user && comment.autor_id === user.id;
-                      const isProfileOwner = isOwner;
-                      const initialLetter = comment.autor_nombre ? comment.autor_nombre[0].toUpperCase() : 'U';
-                      
-                      return (
-                        <div
-                          key={comment.id}
-                          style={{
-                            backgroundColor: 'var(--bg-card)',
-                            border: '1px solid var(--border)',
-                            borderRadius: 20,
-                            padding: 24,
-                            boxShadow: '0 2px 12px var(--shadow)',
-                            position: 'relative'
-                          }}
-                        >
-                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 12 }}>
-                            <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-                              <div style={{
-                                width: 40,
-                                height: 40,
-                                borderRadius: '50%',
-                                backgroundColor: 'var(--accent)',
-                                color: 'white',
-                                display: 'flex',
-                                alignItems: 'center',
-                                justifyContent: 'center',
-                                fontWeight: 800,
-                                fontSize: 16,
-                                overflow: 'hidden'
-                              }}>
-                                {comment.autor_avatar ? (
-                                  <img src={comment.autor_avatar} alt={comment.autor_nombre} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-                                ) : (
-                                  initialLetter
-                                )}
-                              </div>
-                              <div>
-                                <h4 style={{ fontSize: 15, fontWeight: 700, color: 'var(--text-primary)', margin: 0 }}>
-                                  {comment.autor_nombre}
-                                </h4>
-                                <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 2 }}>
-                                  <div style={{ display: 'flex', gap: 2 }}>
-                                    {[1, 2, 3, 4, 5].map((star) => (
-                                      <Star
-                                        key={star}
-                                        size={12}
-                                        fill={star <= comment.calificacion ? '#F59E0B' : 'transparent'}
-                                        color={star <= comment.calificacion ? '#F59E0B' : 'var(--text-muted)'}
-                                      />
-                                    ))}
-                                  </div>
-                                  <span style={{ fontSize: 12, color: 'var(--text-muted)', fontWeight: 500 }}>
-                                    {commentDate.toLocaleDateString('es-CO', { day: 'numeric', month: 'short', year: 'numeric' })}
-                                  </span>
-                                </div>
-                              </div>
-                            </div>
-                            
-                            {isCommentAuthor && (
-                              <button
-                                onClick={() => handleDeleteComment(comment.id, comment.autor_id)}
-                                style={{
-                                  background: 'none',
-                                  border: 'none',
-                                  color: 'var(--text-muted)',
-                                  cursor: 'pointer',
-                                  padding: 6,
-                                  borderRadius: 8,
-                                  transition: 'all 0.2s',
-                                  display: 'flex',
-                                  alignItems: 'center',
-                                  justifyContent: 'center'
-                                }}
-                                className="hover:bg-red-50 hover:text-red-500"
-                                title="Eliminar comentario"
-                              >
-                                <Trash2 size={16} />
-                              </button>
-                            )}
-                          </div>
-                          
-                          <p style={{
-                            fontSize: 14,
-                            color: 'var(--text-secondary)',
-                            lineHeight: 1.6,
-                            margin: 0,
-                            whiteSpace: 'pre-line'
-                          }}>
-                            {comment.contenido}
-                          </p>
-                        </div>
-                      );
-                    })}
-                  </div>
+            {productos.length === 0 ? (
+              <div style={{ textAlign: 'center', padding: '80px 20px', background: 'var(--bg-primary)', borderRadius: 24, border: '1px dashed var(--border)' }}>
+                <p style={{ fontSize: 20, fontWeight: 700, color: 'var(--text-primary)', margin: '0 0 8px' }}>El catálogo está vacío</p>
+                <p style={{ fontSize: 15, color: 'var(--text-secondary)', margin: '0 0 24px' }}>
+                  {isOwner ? 'Aún no has publicado ninguna prenda para la venta.' : 'Este vendedor aún no ha publicado prendas.'}
+                </p>
+                {isOwner && (
+                  <Link href="/products?new=true" style={{ display: 'inline-block', padding: '12px 24px', borderRadius: 12, background: 'var(--accent)', color: 'white', textDecoration: 'none', fontWeight: 700 }}>
+                    Publicar mi primera prenda
+                  </Link>
                 )}
               </div>
-            </div>
-          )}
+            ) : (
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(240px, 1fr))', gap: '24px' }}>
+                {productos.map((prod) => (
+                  <div key={prod.id} style={{ position: 'relative' }}>
+                    <ProductCard product={prod} onOpen={setSelectedProduct} />
+                    {isEffectiveOwner && (
+                      <div style={{ position: 'absolute', top: 12, left: 12, background: 'rgba(0,0,0,0.7)', backdropFilter: 'blur(4px)', color: 'white', padding: '4px 10px', borderRadius: 8, fontSize: 11, fontWeight: 700, letterSpacing: 0.5, zIndex: 10, pointerEvents: 'none' }}>
+                        TU PUBLICACIÓN
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
         </div>
 
         <ChatModal

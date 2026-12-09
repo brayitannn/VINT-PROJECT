@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { CheckCircle2, X, Trash2, AlertCircle } from "lucide-react";
 
 export type ToastType = "success" | "delete" | "error";
@@ -15,17 +15,21 @@ interface ProductToastProps {
 
 export function ProductToast({ show, title, message, type = "success", onClose }: ProductToastProps) {
   const [visible, setVisible] = useState(false);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
 
   useEffect(() => {
     if (show) {
       setVisible(true);
       const timer = setTimeout(() => {
         setVisible(false);
-        setTimeout(onClose, 400);
+        setTimeout(() => onCloseRef.current(), 400);
       }, 5000);
       return () => clearTimeout(timer);
+    } else {
+      setVisible(false);
     }
-  }, [show, onClose]);
+  }, [show]);
 
   if (!show && !visible) return null;
 
@@ -61,7 +65,7 @@ export function ProductToast({ show, title, message, type = "success", onClose }
       position: "fixed",
       top: 24,
       left: "50%",
-      zIndex: 9999,
+      zIndex: 10050,
       transform: visible ? "translate(-50%, 0) scale(1)" : "translate(-50%, -20px) scale(0.95)",
       opacity: visible ? 1 : 0,
       transition: "transform 0.4s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.3s ease",
