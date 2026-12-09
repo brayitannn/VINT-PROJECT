@@ -1,0 +1,42 @@
+# =============================================================================
+# tablas_migracion.txt — Tablas que se migran de Supabase a PostgreSQL 17 (TR-02)
+#
+# Formato (una tabla por línea, separada por "|"):
+#   fase|esquema.tabla|columnas|filtro
+#
+#   fase     base   = se carga ANTES de importar las cuentas (2_cargar_usuarios.sql)
+#            public = se carga DESPUÉS (sus FK apuntan a seguridad.usuarios.id_auth_supabase)
+#   columnas lista explícita: se usa igual al exportar y al importar, así un cambio
+#            de columnas en Supabase produce un error claro en la extracción.
+#   filtro   condición SQL evaluada en el DESTINO sobre la tabla temporal "_m".
+#            En "_m" TODAS las columnas son texto (tal cual vienen del CSV), por
+#            eso las comparaciones usan ::text del lado de la tabla real.
+#            Solo se insertan las filas que cumplen; las demás se reportan como
+#            descartadas (p. ej. favoritos de cuentas borradas en Supabase, o
+#            favoritos cuyo id_prenda en Supabase es un UUID y no un número).
+#
+# El orden de las líneas respeta las dependencias entre tablas.
+# Lo leen: extraer_supabase.sh y migrar.sh
+# =============================================================================
+base|seguridad.roles|id_rol,nombre|TRUE
+base|seguridad.permisos|id_permiso,nombre,descripcion|TRUE
+base|seguridad.rol_permisos|id_rol,id_permiso|TRUE
+base|seguridad.usuarios|id_usuario,id_rol,primer_nombre,segundo_nombre,primer_apellido,segundo_apellido,correo,telefono,contrasena,fecha_registro,activo,genero,fecha_nacimiento,id_auth_supabase,username,avatar_url,descripcion,ciudad|TRUE
+base|seguridad.sanciones|id_sancion,id_usuario,admin_id,tipo,razon,fecha_sancion|EXISTS (SELECT 1 FROM seguridad.usuarios u WHERE u.id_usuario::text = _m.id_usuario)
+base|catalogo.categorias|id_categoria,nombre,descripcion|TRUE
+base|catalogo.marcas|id_marca,nombre|TRUE
+base|catalogo.estados_prenda|id_estado_prenda,nombre,codigo,descripcion,orden,activo,created_at|TRUE
+base|catalogo.prendas|id_prenda,id_usuario,id_categoria,id_marca,otra_marca,id_estado_prenda,titulo,descripcion,talla,color,precio,genero,condicion,estado_publicacion,fecha_publicacion|EXISTS (SELECT 1 FROM seguridad.usuarios u WHERE u.id_usuario::text = _m.id_usuario)
+base|catalogo.imagenes_prendas|id_imagen,id_prenda,url_imagen,es_principal,orden|EXISTS (SELECT 1 FROM catalogo.prendas p WHERE p.id_prenda::text = _m.id_prenda)
+base|catalogo.auditoria_precios|id_auditoria,id_prenda,precio_anterior,precio_nuevo,fecha_cambio,usuario_db|TRUE
+base|ventas.carritos|id_carrito,id_comprador,estado,fecha_creacion|EXISTS (SELECT 1 FROM seguridad.usuarios u WHERE u.id_usuario::text = _m.id_comprador)
+base|ventas.carrito_detalle|id_carrito,id_prenda,precio,fecha_agregado|EXISTS (SELECT 1 FROM ventas.carritos c WHERE c.id_carrito::text = _m.id_carrito) AND EXISTS (SELECT 1 FROM catalogo.prendas p WHERE p.id_prenda::text = _m.id_prenda)
+base|facturacion.facturas|id_factura,id_carrito,numero_factura,subtotal,total,fecha_factura,metodo_pago,estado_factura|EXISTS (SELECT 1 FROM ventas.carritos c WHERE c.id_carrito::text = _m.id_carrito)
+base|facturacion.factura_detalle|id_factura,id_prenda,precio_unitario|EXISTS (SELECT 1 FROM facturacion.facturas f WHERE f.id_factura::text = _m.id_factura) AND EXISTS (SELECT 1 FROM catalogo.prendas p WHERE p.id_prenda::text = _m.id_prenda)
+public|public.pedidos|id,user_id,vendedor_id,id_prenda,titulo_prenda,imagen_prenda,precio,total,estado,metodo_pago,direccion_envio,created_at|EXISTS (SELECT 1 FROM seguridad.usuarios u WHERE u.id_auth_supabase::text = _m.user_id) AND EXISTS (SELECT 1 FROM seguridad.usuarios u WHERE u.id_auth_supabase::text = _m.vendedor_id)
+public|public.favoritos|id,id_usuario,id_prenda,created_at|_m.id_prenda ~ '^[0-9]+$' AND EXISTS (SELECT 1 FROM seguridad.usuarios u WHERE u.id_auth_supabase::text = _m.id_usuario) AND EXISTS (SELECT 1 FROM catalogo.prendas p WHERE p.id_prenda::text = _m.id_prenda)
+public|public.notificaciones|id,usuario_id,tipo,titulo,cuerpo,leida,created_at|EXISTS (SELECT 1 FROM seguridad.usuarios u WHERE u.id_auth_supabase::text = _m.usuario_id)
+public|public.mensajes|id,remitente_id,destinatario_id,contenido,leido,fecha|TRUE
+public|public.seguidores|id,id_seguidor,id_seguido,created_at|EXISTS (SELECT 1 FROM seguridad.usuarios u WHERE u.id_auth_supabase::text = _m.id_seguidor) AND EXISTS (SELECT 1 FROM seguridad.usuarios u WHERE u.id_auth_supabase::text = _m.id_seguido)
+public|public.vendedor_comentarios|id,vendedor_id,autor_id,autor_nombre,autor_avatar,calificacion,contenido,fecha|EXISTS (SELECT 1 FROM seguridad.usuarios u WHERE u.id_auth_supabase::text = _m.autor_id)
+public|public.eventos_usuario|id,tipo,id_usuario,id_prenda,termino,categoria,creado_en|TRUE

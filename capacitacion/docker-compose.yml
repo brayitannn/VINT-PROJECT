@@ -1,0 +1,29 @@
+services:
+  db_capacitacion:
+    image: postgres:17-alpine
+    container_name: vint_db_capacitacion
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-vint_cap_user}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-vint_cap_demo_2026}
+      POSTGRES_DB: ${POSTGRES_DB:-vint_capacitacion}
+      TZ: ${TZ:-America/Bogota}
+    ports:
+      - "127.0.0.1:${CAPACITACION_PORT:-5434}:5432"
+    volumes:
+      - pgdata_capacitacion:/var/lib/postgresql/data
+      - ../migraciones/1_up.sql:/docker-entrypoint-initdb.d/01_schema.sql:ro
+      - ./seed_anonimizado.sql:/docker-entrypoint-initdb.d/02_seed_anonimizado.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-vint_cap_user} -d ${POSTGRES_DB:-vint_capacitacion}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    networks:
+      - vint_capacitacion_net
+
+volumes:
+  pgdata_capacitacion:
+
+networks:
+  vint_capacitacion_net:

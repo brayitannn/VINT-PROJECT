@@ -230,7 +230,7 @@ export function StoreFront({ isOwner, sellerId, sellerEmail, sellerSlug }: Store
       setLoading(false)
     }
 
-    fetchData()
+    void fetchData()
   }, [isOwner, sellerId, sellerSlug, user])
 
   const mapCondicion = (condicion?: string): string => {

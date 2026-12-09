@@ -71,7 +71,7 @@ export function useCompradorStats(): {
   }, [user])
 
   useEffect(() => {
-    fetchStats()
+    void fetchStats()
 
     const handleSync = () => {
       fetchStats()

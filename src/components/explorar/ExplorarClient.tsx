@@ -9,6 +9,8 @@ import { FilterSidebar, type Filters } from '@/components/explorar/FilterSidebar
 import { ProductDetailModal } from '@/components/products/ProductDetailModal'
 import { useTracker } from '@/hooks/useTracker'
 import { getCategories } from '@/services/products'
+import { USE_POSTGRES_API } from '@/lib/api'
+import { fetchCatalogoPublico, fetchCatalogoItem } from '@/services/catalogo'
 
 type SortOption = 'reciente' | 'precio_asc' | 'precio_desc'
 
@@ -24,6 +26,19 @@ function mapCondicion(condicion: string): string {
   if (u === 'NUEVO') return 'Nuevo'
   if (u === 'USADO') return 'Buen estado'
   return condicion
+}
+
+/** Traduce las condiciones del filtro a los valores que pueden existir en la base. */
+function condicionesDb(condiciones: string[]): string[] {
+  return condiciones.flatMap(c => {
+    if (c === 'Nuevo con etiqueta') return ['NUEVO_CON_ETIQUETA', 'Nuevo con etiqueta', 'NUEVO']
+    if (c === 'Nuevo sin etiqueta') return ['NUEVO_SIN_ETIQUETA', 'Nuevo sin etiqueta']
+    if (c === 'Excelente estado' || c === 'Como Nuevo') return ['EXCELENTE_ESTADO', 'Excelente estado', 'COMO_NUEVO']
+    if (c === 'Buen estado' || c === 'Muy Bueno') return ['BUEN_ESTADO', 'Buen estado', 'USADO']
+    if (c === 'Aceptable' || c === 'Bueno') return ['ACEPTABLE', 'Aceptable', 'DESGASTADO']
+    if (c === 'Regular') return ['REGULAR', 'Regular']
+    return [c]
+  })
 }
 
 function ProductSkeleton() {
@@ -92,7 +107,7 @@ export function ExplorarClient() {
 
   const [currentPage, setCurrentPage] = useState<number>(() => {
     const p = searchParams.get('page')
-    return p ? parseInt(p, 10) : 1
+    return p ? Number.parseInt(p, 10) : 1
   })
   const [totalCount, setTotalCount] = useState<number>(0)
   const [sortOpen, setSortOpen] = useState(false)
@@ -112,9 +127,13 @@ export function ExplorarClient() {
 
   // Load categories dynamically
   useEffect(() => {
-    getCategories().then((cats) => {
-      setAvailableCategories(cats.map((c) => c.nombre))
-    })
+    getCategories()
+      .then((cats) => {
+        setAvailableCategories(cats.map((c) => c.nombre))
+      })
+      .catch((err) => {
+        console.error('Error al cargar categorías:', err)
+      })
   }, [])
 
   // Effect to load product from query param if provided
@@ -124,18 +143,24 @@ export function ExplorarClient() {
 
     const loadProductDetail = async () => {
       try {
-        const { data, error } = await supabase
-          .from('v_catalogo_publico')
-          .select('*')
-          .eq('id_prenda', prodId)
-          .single()
-
-        if (error) throw error
+        let data: any = null
+        if (USE_POSTGRES_API) {
+          // Fase 2: la prenda se obtiene a través de VINT-API
+          data = await fetchCatalogoItem(prodId)
+        } else {
+          const res = await supabase
+            .from('v_catalogo_publico')
+            .select('*')
+            .eq('id_prenda', prodId)
+            .single()
+          if (res.error) throw res.error
+          data = res.data
+        }
 
         if (data) {
-          let extraMarca: string | null = null
+          let extraMarca: string | null = USE_POSTGRES_API ? data.otra_marca ?? null : null
           let extraCondicion = data.condicion
-          if (data.marca === 'Otra' || !data.marca) {
+          if (!USE_POSTGRES_API && (data.marca === 'Otra' || !data.marca)) {
             try {
               const { data: extraP } = await supabase
                 .schema('catalogo')
@@ -176,7 +201,7 @@ export function ExplorarClient() {
       }
     }
 
-    loadProductDetail()
+    void loadProductDetail()
   }, [searchParams, supabase])
 
   const ITEMS_PER_PAGE = 15
@@ -195,6 +220,43 @@ export function ExplorarClient() {
   const fetchProducts = useCallback(async (f: Filters, s: SortOption, page: number) => {
     setLoading(true)
     try {
+      // Fase 2: con NEXT_PUBLIC_DB_BACKEND=postgres el catálogo se lee desde VINT-API
+      if (USE_POSTGRES_API) {
+        const { data: rows, count } = await fetchCatalogoPublico({
+          search: f.search,
+          categorias: f.categorias,
+          tallas: f.tallas,
+          condiciones: condicionesDb(f.condiciones),
+          genero: f.genero,
+          priceMin: f.priceMin,
+          priceMax: f.priceMax,
+          sort: s,
+          limit: ITEMS_PER_PAGE,
+          offset: (page - 1) * ITEMS_PER_PAGE,
+        })
+        setProducts(rows.map((item: any) => ({
+          id: item.id_prenda,
+          name: item.titulo,
+          price: Number(item.precio),
+          size: item.talla ?? 'M',
+          condition: mapCondicion(item.condicion),
+          seller: item.vendedor ?? 'Vendedor',
+          image: item.imagen_principal ?? 'https://images.unsplash.com/photo-1558769132-cb1aea458c5e?w=400&h=500&fit=crop',
+          rating: 5.0,
+          sellerEmail: item.correo_vendedor,
+          description: item.descripcion || null,
+          brand: item.otra_marca || item.marca || 'Sin marca',
+          category: item.categoria || null,
+          color: item.color || null,
+          gender: item.genero || null,
+          sellerAvatar: item.avatar_vendedor || null,
+          sellerUsername: item.username_vendedor || null,
+          otra_marca: item.otra_marca || null,
+        })))
+        setTotalCount(count)
+        return
+      }
+
       let query = supabase.from('v_catalogo_publico').select('*', { count: 'exact' })
 
       if (f.search) {
@@ -207,16 +269,7 @@ export function ExplorarClient() {
         query = query.in('talla', f.tallas)
       }
       if (f.condiciones.length > 0) {
-        const dbCondiciones = f.condiciones.flatMap(c => {
-          if (c === 'Nuevo con etiqueta') return ['NUEVO_CON_ETIQUETA', 'Nuevo con etiqueta', 'NUEVO']
-          if (c === 'Nuevo sin etiqueta') return ['NUEVO_SIN_ETIQUETA', 'Nuevo sin etiqueta']
-          if (c === 'Excelente estado' || c === 'Como Nuevo') return ['EXCELENTE_ESTADO', 'Excelente estado', 'COMO_NUEVO']
-          if (c === 'Buen estado' || c === 'Muy Bueno') return ['BUEN_ESTADO', 'Buen estado', 'USADO']
-          if (c === 'Aceptable' || c === 'Bueno') return ['ACEPTABLE', 'Aceptable', 'DESGASTADO']
-          if (c === 'Regular') return ['REGULAR', 'Regular']
-          return [c]
-        })
-        query = query.in('condicion', dbCondiciones)
+        query = query.in('condicion', condicionesDb(f.condiciones))
       }
       if (f.genero !== 'Todos') {
         if (f.genero.toLowerCase().includes('niñ') || f.genero.toLowerCase().includes('nin')) {
@@ -309,7 +362,7 @@ export function ExplorarClient() {
   // Sync URL searchParams to currentPage
   useEffect(() => {
     const p = searchParams.get('page')
-    const pageVal = p ? parseInt(p, 10) : 1
+    const pageVal = p ? Number.parseInt(p, 10) : 1
     setCurrentPage(pageVal)
   }, [searchParams])
 
@@ -582,6 +635,8 @@ export function ExplorarClient() {
                 {([['grid', LayoutGrid], ['list', List]] as const).map(([mode, Icon]) => (
                   <button
                     key={mode}
+                    type="button"
+                    aria-label={mode === 'grid' ? 'Vista en cuadrícula' : 'Vista en lista'}
                     className="view-btn"
                     onClick={() => setViewMode(mode)}
                     style={{
@@ -680,6 +735,8 @@ export function ExplorarClient() {
             }}>
               {/* Botón Anterior */}
               <button
+                type="button"
+                aria-label="Página anterior"
                 onClick={() => setCurrentPage(prev => Math.max(prev - 1, 1))}
                 disabled={currentPage === 1}
                 className="pag-btn"
@@ -770,6 +827,8 @@ export function ExplorarClient() {
 
               {/* Botón Siguiente */}
               <button
+                type="button"
+                aria-label="Página siguiente"
                 onClick={() => {
                   const totalPages = Math.ceil(totalCount / ITEMS_PER_PAGE)
                   setCurrentPage(prev => Math.min(prev + 1, totalPages))

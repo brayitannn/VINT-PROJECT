@@ -1,0 +1,11 @@
+# Finales de línea (TR-01 / TR-02)
+# Los scripts se ejecutan dentro de contenedores Linux (postgres:17-alpine):
+# con CRLF fallan ("/bin/sh^M: not found"). Se fuerzan a LF aunque el equipo
+# tenga core.autocrlf=true en Windows.
+*.sh            text eol=lf
+*.sql           text eol=lf
+Dockerfile      text eol=lf
+*.yml           text eol=lf
+*.yaml          text eol=lf
+.env.example    text eol=lf
+migraciones/*.txt text eol=lf

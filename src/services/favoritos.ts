@@ -1,6 +1,7 @@
 'use client'
 
 import { createClient } from '@/lib/supabase/client'
+import { API_BASE_URL, USE_POSTGRES_API, getStoredToken } from '@/lib/api'
 
 const TABLE = 'favoritos'
 
@@ -18,6 +19,21 @@ async function getUserId(): Promise<string | null> {
 }
 
 export async function getFavoritos(providedUserId?: string): Promise<string[]> {
+  if (USE_POSTGRES_API) {
+    const token = getStoredToken()
+    if (!token) return []
+    try {
+      const res = await fetch(`${API_BASE_URL}/api/favoritos`, {
+        headers: { Authorization: `Bearer ${token}` },
+      })
+      if (!res.ok) return []
+      const json = await res.json()
+      return Array.isArray(json.data) ? json.data.map(String) : []
+    } catch {
+      return []
+    }
+  }
+
   const supabase = createClient()
   const userId = providedUserId || await getUserId()
   if (!userId) return []
@@ -35,8 +51,21 @@ export async function getFavoritos(providedUserId?: string): Promise<string[]> {
 }
 
 export async function addFavorito(providedUserId: string, id_prenda: string): Promise<boolean> {
+  if (USE_POSTGRES_API) {
+    const token = getStoredToken()
+    if (!token) return false
+    try {
+      const res = await fetch(`${API_BASE_URL}/api/favoritos/${encodeURIComponent(id_prenda)}`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}` },
+      })
+      return res.ok
+    } catch {
+      return false
+    }
+  }
+
   const supabase = createClient()
-  // Priorizamos providedUserId si viene, si no buscamos el actual
   const userId = providedUserId || await getUserId()
   if (!userId) {
     console.warn('[favoritos] No hay usuario autenticado')
@@ -56,6 +85,20 @@ export async function addFavorito(providedUserId: string, id_prenda: string): Pr
 }
 
 export async function removeFavorito(providedUserId: string, id_prenda: string): Promise<boolean> {
+  if (USE_POSTGRES_API) {
+    const token = getStoredToken()
+    if (!token) return false
+    try {
+      const res = await fetch(`${API_BASE_URL}/api/favoritos/${encodeURIComponent(id_prenda)}`, {
+        method: 'DELETE',
+        headers: { Authorization: `Bearer ${token}` },
+      })
+      return res.ok
+    } catch {
+      return false
+    }
+  }
+
   const supabase = createClient()
   const userId = providedUserId || await getUserId()
   if (!userId) return false

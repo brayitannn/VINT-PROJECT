@@ -3,6 +3,8 @@
 import { useState, useEffect, useCallback, useRef } from 'react'
 import { Search, X, LayoutGrid, List, ArrowUpDown } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
+import { USE_POSTGRES_API } from '@/lib/api'
+import { fetchCatalogoPublico } from '@/services/catalogo'
 import { ProductCard, type Product } from '@/components/products/ProductCard'
 import { FilterSidebar, type Filters } from '@/components/explorar/FilterSidebar'
 import { ProductDetailModal } from '@/components/products/ProductDetailModal'
@@ -77,8 +79,15 @@ export function ExplorarModal({ open, onClose }: ExplorarModalProps) {
   const fetchProducts = useCallback(async (f: Filters, s: SortOption) => {
     setLoading(true)
     try {
-      const { data, error } = await supabase.rpc('get_catalogo_publico')
-      if (error) throw error
+      let data: any[] | null
+      if (USE_POSTGRES_API) {
+        // Fase 2: catálogo desde VINT-API (se filtra igual en el cliente)
+        data = (await fetchCatalogoPublico({ limit: 200 })).data
+      } else {
+        const res = await supabase.rpc('get_catalogo_publico')
+        if (res.error) throw res.error
+        data = res.data
+      }
 
       let filtered = (data ?? []) as any[]
 
@@ -202,10 +211,13 @@ export function ExplorarModal({ open, onClose }: ExplorarModalProps) {
       `}</style>
 
       {/* Overlay */}
-      <div
+      <button
+        type="button"
+        aria-label="Cerrar explorador"
         onClick={onClose}
         style={{
           position: 'fixed', inset: 0, zIndex: 1000,
+          width: '100%', height: '100%', border: 'none', padding: 0, margin: 0,
           backgroundColor: 'rgba(0,0,0,0.5)',
           backdropFilter: 'blur(4px)',
         }}

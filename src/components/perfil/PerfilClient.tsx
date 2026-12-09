@@ -7,7 +7,7 @@ import { useRole } from '@/context/RoleContext'
 import { useSearchParams } from 'next/navigation'
 import { createClient } from '@/lib/supabase/client'
 import Link from 'next/link'
-import { API_BASE_URL } from '@/lib/api'
+import { API_BASE_URL, apiAuthHeaders } from '@/lib/api'
 import {
   User, Lock, Bell, Shield, Palette, HelpCircle, Heart,
   AlertTriangle, ChevronRight, Camera, Save, Check,
@@ -234,7 +234,7 @@ function PerfilSection() {
           if (user?.user_metadata?.avatar_url) setAvatarPreview(user.user_metadata.avatar_url)
         }
       }
-      fetchPerfil()
+      void fetchPerfil()
       
       window.addEventListener('updatePerfil', fetchPerfil)
       return () => window.removeEventListener('updatePerfil', fetchPerfil)
@@ -375,6 +375,7 @@ function PerfilSection() {
 
       const res = await fetch('/api/avatar', {
         method: 'POST',
+        headers: apiAuthHeaders(),
         body: formData
       })
       const data = await res.json()
@@ -918,7 +919,7 @@ export function PerfilClient() {
         }
         if (res.data) setPerfilData(res.data)
       }
-      fetchSidebarPerfil()
+      void fetchSidebarPerfil()
       
       window.addEventListener('updatePerfil', fetchSidebarPerfil)
       return () => window.removeEventListener('updatePerfil', fetchSidebarPerfil)

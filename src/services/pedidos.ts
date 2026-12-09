@@ -1,5 +1,5 @@
 import { getSupabaseClient } from '@/lib/supabase/client'
-import { API_BASE_URL } from '@/lib/api'
+import { API_BASE_URL, USE_POSTGRES_API, getStoredToken } from '@/lib/api'
 
 export interface PedidoItemInput {
   id_prenda: number
@@ -40,6 +40,13 @@ export interface CompraResponse {
 }
 
 export async function getAccessToken(): Promise<string> {
+  if (USE_POSTGRES_API) {
+    const token = getStoredToken()
+    if (!token) {
+      throw new Error('No hay sesión activa. Por favor, inicia sesión para continuar.')
+    }
+    return token
+  }
   const supabase = getSupabaseClient()
   const { data, error } = await supabase.auth.getSession()
   if (error || !data?.session?.access_token) {
