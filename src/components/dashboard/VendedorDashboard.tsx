@@ -5,7 +5,6 @@ import Link from 'next/link'
 import { Package, Tag, TrendingUp, DollarSign, ShoppingBag, Clock, ArrowUpRight, ArrowDownRight, Minus, Store } from 'lucide-react'
 import { type MockUser } from '@/lib/supabase/mock-user'
 import { useAuth } from '@/context/AuthContext'
-import { useCompradorStats } from '@/hooks/useCompradorStats'
 import { MisVentasModal } from './MisVentasModal'
 import { EstadisticasDetalleModal, type DetalleTipo } from './EstadisticasDetalleModal'
 import { fetchEstadisticasVendedor, type EstadisticasVendedor } from '@/services/estadisticas'
@@ -49,7 +48,6 @@ function StatSkeleton() {
 
 export function VendedorDashboard({ user }: VendedorDashboardProps) {
   const { user: authUser } = useAuth()
-  const { stats: userStats } = useCompradorStats()
   const [modalVentas, setModalVentas] = useState(false)
   const [detalleActivo, setDetalleActivo] = useState<DetalleTipo | null>(null)
   const [stats, setStats] = useState<EstadisticasVendedor | null>(null)
@@ -257,8 +255,6 @@ export function VendedorDashboard({ user }: VendedorDashboardProps) {
           avatarUrl={avatarUrl}
           stats={[
             { value: stats?.prendasVendidas || 0, label: 'ventas' },
-            { value: userStats.seguidos, label: 'seguidos' },
-            { value: userStats.seguidores, label: 'seguidores' }
           ]}
           tagline={tagline}
           accesos={ACCESOS_RAPIDOS}

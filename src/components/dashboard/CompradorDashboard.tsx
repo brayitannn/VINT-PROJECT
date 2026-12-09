@@ -211,8 +211,6 @@ export function CompradorDashboard({ user }: CompradorDashboardProps) {
           avatarUrl={avatarUrl}
           stats={[
             { value: compradorStats.compras, label: 'compras' },
-            { value: compradorStats.seguidos, label: 'seguidos' },
-            { value: compradorStats.seguidores, label: 'seguidores' }
           ]}
           tagline={tagline}
           accesos={ACCESOS_RAPIDOS}

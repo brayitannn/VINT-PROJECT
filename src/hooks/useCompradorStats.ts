@@ -1,80 +1,88 @@
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useCallback } from 'react'
 import { createClient } from '@/lib/supabase/client'
 import { useAuth } from '@/context/AuthContext'
+import { getMisCompras } from '@/services/pedidos'
 
 export interface CompradorStats {
   compras: number
-  seguidos: number
-  seguidores: number
 }
 
 /**
- * Hook que obtiene en paralelo las 3 estadísticas reales del comprador:
- *  - compras    → COUNT de filas en `pedidos` donde user_id = usuario actual
- *  - seguidos   → COUNT en `seguidores` donde id_seguidor = usuario actual
- *  - seguidores → COUNT en `seguidores` donde id_seguido  = usuario actual
- *
- * Si alguna tabla no existe todavía en Supabase, el valor cae a 0 sin romper.
+ * Hook que obtiene el total real de compras activas (no canceladas) del comprador:
+ *  1. Prioriza `getMisCompras()` (/api/pedidos/mis-compras), igual que MisTransaccionesModal.
+ *  2. Fallback directo a Supabase `pedidos` (comprador_id o user_id) si la API no responde.
  */
 export function useCompradorStats(): {
   stats: CompradorStats
   loading: boolean
 } {
   const { user } = useAuth()
-  const [stats, setStats] = useState<CompradorStats>({ compras: 0, seguidos: 0, seguidores: 0 })
+  const [stats, setStats] = useState<CompradorStats>({ compras: 0 })
   const [loading, setLoading] = useState(true)
 
-  useEffect(() => {
+  const fetchStats = useCallback(async () => {
     if (!user) {
+      setStats({ compras: 0 })
       setLoading(false)
       return
     }
 
-    const fetch = async () => {
-      const supabase = createClient()
-      setLoading(true)
-
-      // Ejecutamos las 3 consultas en paralelo
-      const [comprasRes, seguidosRes, seguidoresRes] = await Promise.allSettled([
-
-        // 1. Total de pedidos del comprador
-        supabase
-          .from('pedidos')
-          .select('*', { count: 'exact', head: true })
-          .eq('user_id', user.id),
-
-        // 2. Cuántos usuarios sigue este comprador
-        supabase
-          .from('seguidores')
-          .select('*', { count: 'exact', head: true })
-          .eq('id_seguidor', user.id),
-
-        // 3. Cuántos usuarios siguen a este comprador
-        supabase
-          .from('seguidores')
-          .select('*', { count: 'exact', head: true })
-          .eq('id_seguido', user.id),
-      ])
-
-      const safeCount = (res: PromiseSettledResult<any>): number => {
-        if (res.status === 'rejected') return 0
-        const { count, error } = res.value
-        if (error) return 0
-        return count ?? 0
-      }
-
-      setStats({
-        compras:    safeCount(comprasRes),
-        seguidos:   safeCount(seguidosRes),
-        seguidores: safeCount(seguidoresRes),
-      })
+    setLoading(true)
+    try {
+      const comprasApi = await getMisCompras()
+      const activas = (comprasApi || []).filter(
+        (c) => (c.estado || '').toLowerCase() !== 'cancelado'
+      )
+      setStats({ compras: activas.length })
       setLoading(false)
+      return
+    } catch {
+      // Fallback directo a Supabase si el endpoint de API falla o no está disponible
     }
 
-    fetch()
+    try {
+      const supabase = createClient()
+      const { count: byCompradorId, error: errComprador } = await supabase
+        .from('pedidos')
+        .select('*', { count: 'exact', head: true })
+        .eq('comprador_id', user.id)
+        .neq('estado', 'cancelado')
+
+      if (!errComprador && typeof byCompradorId === 'number') {
+        setStats({ compras: byCompradorId })
+        setLoading(false)
+        return
+      }
+
+      const { count: byUserId, error: errUser } = await supabase
+        .from('pedidos')
+        .select('*', { count: 'exact', head: true })
+        .eq('user_id', user.id)
+        .neq('estado', 'cancelado')
+
+      setStats({ compras: !errUser && typeof byUserId === 'number' ? byUserId : 0 })
+    } catch {
+      setStats({ compras: 0 })
+    } finally {
+      setLoading(false)
+    }
   }, [user])
+
+  useEffect(() => {
+    fetchStats()
+
+    const handleSync = () => {
+      fetchStats()
+    }
+    window.addEventListener('vint:pedido-cancelado', handleSync)
+    window.addEventListener('vint:producto-actualizado', handleSync)
+    return () => {
+      window.removeEventListener('vint:pedido-cancelado', handleSync)
+      window.removeEventListener('vint:producto-actualizado', handleSync)
+    }
+  }, [fetchStats])
 
   return { stats, loading }
 }
