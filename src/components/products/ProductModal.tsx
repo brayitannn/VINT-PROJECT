@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useState, useRef } from 'react'
-import { Search, ChevronDown, Check, Tag } from 'lucide-react'
+import { Search, ChevronDown, Check, Tag, AlertCircle, CheckCircle2 } from 'lucide-react'
 import { useAuth } from '@/context/AuthContext'
 import type { Product, ProductInsert, ProductUpdate, ProductStatus } from '@/types/product'
 import { getCategories, getMarcas, getEstadosPrenda, type EstadoPrendaOption } from '@/services/products'
@@ -45,7 +45,7 @@ const GENEROS_OPTIONS = [
   { value: 'Unisex', label: 'Unisex' },
   { value: 'Hombre', label: 'Hombre' },
   { value: 'Mujer', label: 'Mujer' },
-  { value: 'Niños', label: 'Niños' },
+  { value: 'Niño', label: 'Niños / Infantil' },
 ]
 
 const COLORES_OPTIONS = [
@@ -72,6 +72,7 @@ export function ProductModal({ open, product, onClose, onSubmit, categories: ini
   const [form, setForm] = useState<any>(EMPTY)
   const [submitting, setSubmitting] = useState(false)
   const [fieldError, setFieldError] = useState<string | null>(null)
+  const [publishSuccess, setPublishSuccess] = useState(false)
   const [categoriesList, setCategoriesList] = useState(initialCategories)
   const [marcasList, setMarcasList] = useState(initialMarcas)
   const [estadosPrendaList, setEstadosPrendaList] = useState<EstadoPrendaOption[]>([])
@@ -102,6 +103,29 @@ export function ProductModal({ open, product, onClose, onSubmit, categories: ini
 
     getEstadosPrenda().then(setEstadosPrendaList)
   }, [initialCategories, initialMarcas, open])
+
+  // Sincronizar categoría y estado por defecto cuando cargan listas reales en creación
+  useEffect(() => {
+    if (!open || isEdit) return
+    if (categoriesList.length > 0) {
+      setForm((f: any) => {
+        const hasMatch = categoriesList.some(c => String(c.id) === String(f.category || f.category_id))
+        if (hasMatch) return f
+        return { ...f, category: String(categoriesList[0].id), category_id: Number(categoriesList[0].id) }
+      })
+    }
+  }, [categoriesList, open, isEdit])
+
+  useEffect(() => {
+    if (!open || isEdit) return
+    if (estadosPrendaList.length > 0) {
+      setForm((f: any) => {
+        const hasMatch = estadosPrendaList.some(e => e.id_estado_prenda === Number(f.id_estado_prenda))
+        if (hasMatch) return f
+        return { ...f, id_estado_prenda: estadosPrendaList[0].id_estado_prenda, condition: estadosPrendaList[0].nombre }
+      })
+    }
+  }, [estadosPrendaList, open, isEdit])
 
   // Cerrar dropdown al hacer click afuera
   useEffect(() => {
@@ -137,7 +161,7 @@ export function ProductModal({ open, product, onClose, onSubmit, categories: ini
         otra_marca: product.otra_marca || (isOtra ? product.brand : ''),
         condition: product.condition || 'Buen estado',
         id_estado_prenda: product.id_estado_prenda || 4,
-        gender: product.gender || 'Unisex',
+        gender: (product.gender === 'Niños' ? 'Niño' : product.gender) || 'Unisex',
         size: product.size || 'M',
         color: product.color || 'Combinado',
         status: product.status || 'published',
@@ -146,12 +170,15 @@ export function ProductModal({ open, product, onClose, onSubmit, categories: ini
       setForm(EMPTY)
     }
     setFieldError(null)
+    setPublishSuccess(false)
     setBrandDropdownOpen(false)
     setBrandSearch('')
   }, [product, open])
 
-  const set = (key: string, value: any) =>
+  const set = (key: string, value: any) => {
+    setFieldError(null)
     setForm((f: any) => ({ ...f, [key]: value }))
+  }
 
   const handleSelectMarca = (marca: { id_marca: string | number; nombre: string }) => {
     const idNum = Number(marca.id_marca)
@@ -175,13 +202,56 @@ export function ProductModal({ open, product, onClose, onSubmit, categories: ini
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (!form.name.trim()) return setFieldError('El nombre del producto es requerido.')
-    if (form.price <= 0) return setFieldError('El precio debe ser mayor a $0 COP.')
-    if (form.stock < 0) return setFieldError('El stock no puede ser negativo.')
+
+    const trimmedName = (form.name || '').trim()
+    if (!trimmedName) {
+      return setFieldError('Falta el nombre de la prenda. Ingresa un título para tu publicación.')
+    }
+    if (trimmedName.length < 3) {
+      return setFieldError('El nombre de la prenda debe tener al menos 3 caracteres.')
+    }
+
+    if (!form.category && !form.category_id) {
+      return setFieldError('Falta la categoría. Selecciona una categoría para la prenda.')
+    }
 
     // Si seleccionó Otra, exigir el nombre de la marca
     if (Number(form.id_marca) === 41 && (!form.otra_marca || !form.otra_marca.trim())) {
-      return setFieldError('Por favor escribe el nombre de la marca en el campo de texto.')
+      return setFieldError('Seleccionaste "Otra" marca: por favor escribe el nombre de la marca.')
+    }
+
+    if (!form.id_estado_prenda) {
+      return setFieldError('Falta el estado de la prenda. Selecciona la condición física.')
+    }
+
+    if (!form.size || !String(form.size).trim()) {
+      return setFieldError('Falta la talla. Selecciona una talla para la prenda.')
+    }
+
+    const numericPrice = Number(form.price)
+    if (!Number.isFinite(numericPrice) || numericPrice <= 0) {
+      return setFieldError('Falta el precio o es inválido. Ingresa un precio mayor a $0 COP.')
+    }
+    if (numericPrice < 1000) {
+      return setFieldError('El precio mínimo de publicación es de $1.000 COP.')
+    }
+
+    if (Number(form.stock) < 0) {
+      return setFieldError('El stock no puede ser negativo.')
+    }
+
+    if (!form.color || !String(form.color).trim()) {
+      return setFieldError('Falta el color. Selecciona un color para la prenda.')
+    }
+
+    // Si escribe una descripción, exigir mínimo 5 caracteres
+    if (form.description?.trim() && form.description.trim().length < 5) {
+      return setFieldError('La descripción debe tener al menos 5 caracteres (o puedes dejarla vacía).')
+    }
+
+    const trimmedImg = (form.image_url || '').trim()
+    if (trimmedImg && !/^(https?:\/\/|\/|data:image\/|blob:)/i.test(trimmedImg)) {
+      return setFieldError('El enlace de la imagen no es válido. Debe empezar con https:// o http://.')
     }
 
     setSubmitting(true)
@@ -204,6 +274,9 @@ export function ProductModal({ open, product, onClose, onSubmit, categories: ini
 
     const payload = {
       ...form,
+      name: trimmedName,
+      price: numericPrice,
+      image_url: trimmedImg,
       category_id: catIdNum,
       category: String(catIdNum),
       id_marca: marcaIdNum,
@@ -211,18 +284,47 @@ export function ProductModal({ open, product, onClose, onSubmit, categories: ini
       otra_marca: finalOtraMarca,
       id_estado_prenda: form.id_estado_prenda || 4,
       condition: condName,
+      gender: form.gender === 'Niños' ? 'Niño' : (form.gender || 'Unisex'),
     }
 
     const { error } = await onSubmit(payload)
     
     setSubmitting(false)
-    if (error) setFieldError(error)
-    else onClose()
+    if (error) {
+      // Mensajes amigables para errores conocidos
+      let friendlyError = error
+      if (error.includes('ck_titulo')) {
+        friendlyError = 'El nombre de la prenda solo puede contener letras, números, espacios, puntos y guiones.'
+      } else if (error.includes('ck_descripcion')) {
+        friendlyError = 'La descripción debe tener al menos 5 caracteres.'
+      } else if (error.includes('ck_prenda_genero')) {
+        friendlyError = 'Por favor selecciona un género válido.'
+      } else if (error.includes('ck_precio')) {
+        friendlyError = 'El precio ingresado no es válido. Debe ser mayor a $0 COP.'
+      } else if (error.includes('character varying(10)')) {
+        friendlyError = 'Error en el formato del estado de la prenda.'
+      }
+      setFieldError(friendlyError)
+    } else {
+      setPublishSuccess(true)
+    }
   }
 
   const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
     if (!file) return
+
+    // Validar tipo de archivo
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type) && !file.name.match(/\.(jpg|jpeg|png|webp)$/i)) {
+      setFieldError('Formato de imagen no soportado. Usa JPG, PNG o WebP.')
+      return
+    }
+
+    // Validar tamaño máximo (5MB)
+    if (file.size > 5 * 1024 * 1024) {
+      setFieldError('La imagen seleccionada supera el límite de 5MB. Por favor selecciona una imagen más liviana.')
+      return
+    }
 
     setSubmitting(true)
     setFieldError(null)
@@ -283,7 +385,46 @@ export function ProductModal({ open, product, onClose, onSubmit, categories: ini
         </div>
 
         {/* Body */}
-        <form onSubmit={handleSubmit} className="modal-form">
+        {publishSuccess ? (
+          <div className="modal-form" style={{ justifyContent: 'space-between' }}>
+            <div className="form-success" role="status" aria-live="polite">
+              <div className="form-success-icon">
+                <CheckCircle2 size={32} />
+              </div>
+              <h3 className="form-success-title">
+                {isEdit ? '¡Prenda actualizada con éxito!' : '¡Prenda publicada con éxito!'}
+              </h3>
+              <p className="form-success-message">
+                {isEdit
+                  ? `Los cambios en "${form.name}" se guardaron correctamente.`
+                  : `La prenda "${form.name}" se publicó con éxito y ya está visible en tu catálogo.`}
+              </p>
+            </div>
+            <div className="modal-footer">
+              {!isEdit && (
+                <button
+                  type="button"
+                  className="btn btn-secondary"
+                  onClick={() => {
+                    setForm(EMPTY)
+                    setFieldError(null)
+                    setPublishSuccess(false)
+                  }}
+                >
+                  Publicar otra prenda
+                </button>
+              )}
+              <button
+                type="button"
+                className="btn btn-primary"
+                onClick={onClose}
+              >
+                Aceptar
+              </button>
+            </div>
+          </div>
+        ) : (
+        <form onSubmit={handleSubmit} noValidate className="modal-form">
           <div className="form-grid">
             {/* Title */}
             <div className="field col-span-2">
@@ -541,9 +682,10 @@ export function ProductModal({ open, product, onClose, onSubmit, categories: ini
                   className="field-input with-prefix"
                   type="number"
                   min="1000"
-                  step="500"
-                  value={form.price}
-                  onChange={(e) => set('price', parseFloat(e.target.value) || 0)}
+                  step="any"
+                  placeholder="Ej. 35000"
+                  value={form.price === 0 || form.price === '' ? '' : form.price}
+                  onChange={(e) => set('price', e.target.value === '' ? 0 : parseFloat(e.target.value))}
                   required
                 />
               </div>
@@ -662,7 +804,12 @@ export function ProductModal({ open, product, onClose, onSubmit, categories: ini
             </div>
           </div>
 
-          {fieldError && <p className="form-error">{fieldError}</p>}
+          {fieldError && (
+            <div className="form-error" role="alert" aria-live="assertive">
+              <AlertCircle size={16} style={{ flexShrink: 0, marginTop: 1 }} />
+              <span>{fieldError}</span>
+            </div>
+          )}
 
           {/* Footer */}
           <div className="modal-footer">
@@ -687,6 +834,7 @@ export function ProductModal({ open, product, onClose, onSubmit, categories: ini
             </button>
           </div>
         </form>
+        )}
       </div>
     </div>
   )

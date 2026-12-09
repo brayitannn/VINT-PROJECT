@@ -99,11 +99,11 @@ function ProductsContent() {
   const handleModalSubmit = async (data: ProductInsert | ProductUpdate) => {
     if (editingProduct) {
       const res = await update(editingProduct.id, data as ProductUpdate)
-      if (!res.error) showToast("Prenda actualizada", "Los cambios se guardaron correctamente.")
+      if (!res.error) showToast("¡Prenda actualizada con éxito!", "Los cambios se guardaron correctamente.")
       return res
     }
     const res = await create(data as ProductInsert)
-    if (!res.error) showToast("Prenda publicada", "Tu prenda ya está disponible en el catálogo.")
+    if (!res.error) showToast("¡Prenda publicada con éxito!", "Tu prenda se publicó con éxito y ya está disponible en el catálogo.")
     return res
   }
 

@@ -249,6 +249,60 @@ export async function getProductById(
   return { data: mapFromDB(data), error: null }
 }
 
+// ── Sanitizadores para PostgreSQL (catalogo.prendas) ─────────────────────────
+export function cleanTitulo(t?: string): string {
+  if (!t) return 'Prenda Vint'
+  let s = t
+    .replace(/[,\/|]/g, ' ')
+    .replace(/['"`]/g, '')
+    .replace(/[()[\]{}]/g, ' ')
+    .replace(/[!¡?¿#$%&*+=~]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+  if (s.length < 3) s = `${s} Prenda`.trim()
+  return s
+}
+
+export function sanitizeCondicion(condicion?: string | null, idEstadoPrenda?: number | null): string {
+  // catalogo.prendas.condicion tiene restricción estricta VARCHAR(10)
+  if (idEstadoPrenda === 1 || idEstadoPrenda === 2) return 'NUEVO'
+  if (idEstadoPrenda === 3) return 'EXCELENTE'
+  if (idEstadoPrenda === 4) return 'BUENO'
+  if (idEstadoPrenda === 5) return 'ACEPTABLE'
+  if (idEstadoPrenda === 6) return 'REGULAR'
+
+  if (!condicion) return 'BUENO'
+  const trimmed = condicion.trim()
+  if (trimmed.length <= 10) return trimmed
+
+  const upper = trimmed.toUpperCase()
+  if (upper.includes('NUEVO')) return 'NUEVO'
+  if (upper.includes('EXCELENTE')) return 'EXCELENTE'
+  if (upper.includes('BUEN') || upper.includes('BUENO')) return 'BUENO'
+  if (upper.includes('ACEPTABLE')) return 'ACEPTABLE'
+  if (upper.includes('REGULAR')) return 'REGULAR'
+  if (upper.includes('USADO')) return 'USADO'
+  return trimmed.substring(0, 10)
+}
+
+export function sanitizeGenero(genero?: string | null): string {
+  // Restricción check: ck_prenda_genero ('Hombre', 'Mujer', 'Unisex', 'Niño')
+  if (!genero) return 'Unisex'
+  const g = genero.trim()
+  if (g.toLowerCase().startsWith('niñ') || g.toLowerCase() === 'infantil' || g.toLowerCase() === 'kids') return 'Niño'
+  if (g.toLowerCase() === 'hombre') return 'Hombre'
+  if (g.toLowerCase() === 'mujer') return 'Mujer'
+  return 'Unisex'
+}
+
+export function sanitizeDescripcion(descripcion?: string | null): string {
+  // Restricción check: ck_descripcion (length >= 5)
+  const d = descripcion?.trim()
+  if (!d) return 'Sin descripción adicional sobre la prenda.'
+  if (d.length < 5) return `${d} - Prenda disponible en catálogo.`
+  return d
+}
+
 // ── WRITE: Crear producto ───────────────────────────────────────────────────
 export async function createProduct(
   payload: ProductInsert
@@ -259,25 +313,70 @@ export async function createProduct(
     const userAuthId = session?.user?.id
     const userEmail = session?.user?.email
 
-    // 1. Obtener id_usuario interno
-    const internalUserId = await getInternalUserId(supabase, userAuthId, userEmail)
-    if (!internalUserId) {
-      return { data: null, error: 'No se pudo identificar tu usuario vendedor. Por favor, inicia sesión nuevamente.' }
-    }
-
+    const rawName = (payload.name || '').trim()
+    const rawDesc = (payload.description || '').trim()
+    const tituloFinal = cleanTitulo(rawName)
+    const descFinal = sanitizeDescripcion(rawDesc)
+    const generoFinal = sanitizeGenero(payload.gender)
     const idCat = Number(payload.category_id || payload.category) || 1
-    // Por defecto marca: 9 ("Sin marca") si no se selecciona
     const idMarca = Number(payload.id_marca || payload.brand) || 9
     const otraMarca = (idMarca === 41 || payload.brand === 'Otra' || String(payload.id_marca) === '41') 
       ? (payload.otra_marca?.trim() || null) 
       : null
 
-    const idEstadoPrenda = payload.id_estado_prenda ? Number(payload.id_estado_prenda) : null
-    const condicionFinal = payload.condition?.trim() || 'Buen estado'
+    const idEstadoPrenda = payload.id_estado_prenda ? Number(payload.id_estado_prenda) : 4
+    const condicionFinal = sanitizeCondicion(payload.condition, idEstadoPrenda)
 
     let dbStatus = 'DISPONIBLE'
     if (payload.status === 'archived' || payload.status === 'draft') dbStatus = 'PAUSADA'
     else if (payload.status === 'sold') dbStatus = 'VENDIDA'
+
+    // 1. Intentar primero a través de la ruta API segura de Next.js
+    let apiErrorMsg: string | null = null
+    try {
+      const token = await getAccessToken().catch(() => null)
+      const res = await fetch('/api/prendas', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token ? { 'Authorization': `Bearer ${token}` } : {}),
+        },
+        body: JSON.stringify({
+          ...payload,
+          name: rawName,
+          description: rawDesc,
+          gender: generoFinal,
+          condition: condicionFinal,
+          id_estado_prenda: idEstadoPrenda,
+          userId: userAuthId,
+          userEmail: userEmail,
+        }),
+      })
+
+      const json = await res.json().catch(() => ({}))
+      if (res.ok && json.success && json.data) {
+        if (typeof window !== 'undefined') {
+          window.dispatchEvent(new CustomEvent('vint:producto-actualizado'))
+        }
+        return { data: json.data, error: null }
+      }
+
+      if (res.status >= 400 && res.status < 500) {
+        return {
+          data: null,
+          error: json?.error || 'Faltan parámetros o hay datos inválidos al publicar la prenda.',
+        }
+      }
+      apiErrorMsg = json?.error || null
+    } catch (apiErr) {
+      console.warn('API /api/prendas no disponible, procediendo con Supabase directo:', apiErr)
+    }
+
+    // 2. Fallback: Obtener id_usuario interno e insertar directo en Supabase
+    const internalUserId = await getInternalUserId(supabase, userAuthId, userEmail)
+    if (!internalUserId) {
+      return { data: null, error: apiErrorMsg || 'No se pudo identificar tu usuario vendedor. Por favor, inicia sesión nuevamente.' }
+    }
 
     // Insertar directamente en catalogo.prendas
     const { data: nuevaPrenda, error: insertError } = await supabase
@@ -288,12 +387,12 @@ export async function createProduct(
         id_categoria: idCat,
         id_marca: idMarca,
         otra_marca: otraMarca,
-        titulo: payload.name.trim(),
-        descripcion: payload.description?.trim() || 'Sin descripción adicional sobre la prenda.',
+        titulo: tituloFinal,
+        descripcion: descFinal,
         precio: Number(payload.price) || 0,
         talla: payload.size || 'M',
         color: payload.color || 'Combinado',
-        genero: payload.gender || 'Unisex',
+        genero: generoFinal,
         condicion: condicionFinal,
         id_estado_prenda: idEstadoPrenda,
         estado_publicacion: dbStatus,
@@ -303,7 +402,7 @@ export async function createProduct(
 
     if (insertError) {
       console.error('Error insertando en Supabase:', insertError)
-      return { data: null, error: insertError.message || 'Error al guardar la prenda en la base de datos.' }
+      return { data: null, error: insertError.message || apiErrorMsg || 'Error al guardar la prenda en la base de datos.' }
     }
 
     if (!nuevaPrenda?.id_prenda) {
@@ -323,7 +422,7 @@ export async function createProduct(
       if (imgErr) console.warn('Error guardando imagen en DB:', imgErr)
     }
 
-    // 2. Sincronizar también con la API
+    // 3. Sincronizar también con la API externa si está configurada
     try {
       const token = await getAccessToken().catch(() => null)
       if (token) {
@@ -334,16 +433,16 @@ export async function createProduct(
             'Authorization': `Bearer ${token}`,
           },
           body: JSON.stringify({
-            name: payload.name,
-            description: payload.description,
-            price: payload.price,
+            name: tituloFinal,
+            description: descFinal,
+            precio: payload.price,
             category: idCat,
             brand: idMarca,
             image_url: payload.image_url,
             status: payload.status || 'published',
             size: payload.size ?? 'Única',
             color: payload.color ?? 'Combinado',
-            gender: payload.gender ?? 'Unisex',
+            gender: generoFinal,
             condition: condicionFinal,
             id_estado_prenda: idEstadoPrenda,
             otra_marca: otraMarca,
@@ -399,14 +498,17 @@ export async function updateProduct(
       const supabase = getSupabaseClient()
       const updateData: any = {}
       if (dbStatus) updateData.estado_publicacion = dbStatus
-      if (payload.name) updateData.titulo = payload.name
-      if (payload.description !== undefined) updateData.descripcion = payload.description
+      if (payload.name) updateData.titulo = cleanTitulo(payload.name)
+      if (payload.description !== undefined) updateData.descripcion = sanitizeDescripcion(payload.description)
       if (payload.price !== undefined) updateData.precio = payload.price
       if (payload.size) updateData.talla = payload.size
       if (payload.color) updateData.color = payload.color
-      if (payload.gender) updateData.genero = payload.gender
-      if (payload.condition) {
-        updateData.condicion = payload.condition.trim()
+      if (payload.gender) updateData.genero = sanitizeGenero(payload.gender)
+      if (payload.condition || payload.id_estado_prenda) {
+        updateData.condicion = sanitizeCondicion(
+          payload.condition, 
+          payload.id_estado_prenda ? Number(payload.id_estado_prenda) : undefined
+        )
       }
       if (payload.id_estado_prenda !== undefined) {
         updateData.id_estado_prenda = payload.id_estado_prenda ? Number(payload.id_estado_prenda) : null
@@ -434,11 +536,14 @@ export async function updateProduct(
       else if (payload.category && !isNaN(Number(payload.category))) updateData.id_categoria = Number(payload.category)
 
       if (Object.keys(updateData).length > 0) {
-        await supabase
+        const { error: updateErr } = await supabase
           .schema('catalogo')
           .from('prendas')
           .update(updateData)
           .eq('id_prenda', Number(id) || id)
+        if (updateErr) {
+          return { data: null, error: updateErr.message || 'No se pudieron guardar los cambios de la prenda.' }
+        }
       }
 
       if (payload.image_url) {
