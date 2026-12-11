@@ -1,7 +1,7 @@
 'use client'
 
 import { useState, useEffect, useCallback } from 'react'
-import { Users, Shield, Key, ArrowLeft, Loader2, Tag } from 'lucide-react'
+import { Users, Shield, ArrowLeft, Loader2, Tag } from 'lucide-react'
 import Link from 'next/link'
 import { useAuth } from '@/context/AuthContext'
 import { UsersTable } from './UsersTable'
@@ -9,8 +9,8 @@ import { RolesManager } from './RolesManager'
 import { CatalogManager } from './CatalogManager'
 import type { CatalogCategory, CatalogBrand } from './CatalogManager'
 import type { UsuarioAdmin, RolDB, PermisoDB } from '@/types/auth'
-import Loader from '@/components/ui/Loader'
-import { API_BASE_URL } from '@/lib/api'
+import { API_BASE_URL, USE_POSTGRES_API, getStoredToken } from '@/lib/api'
+import { getCategories, getMarcas } from '@/services/products'
 import { createClient } from '@/lib/supabase/client'
 
 type Tab = 'usuarios' | 'roles' | 'permisos' | 'catalogo'
@@ -54,15 +54,20 @@ export function AdminDashboard() {
 
   // ── Helper authenticated fetch ──
   const authFetch = useCallback(async (url: string, options: RequestInit = {}) => {
-    const supabase = createClient()
-    const { data: sessionData } = await supabase.auth.getSession()
-    const token = sessionData?.session?.access_token || ''
-    
+    let token = ''
+    if (USE_POSTGRES_API) {
+      token = getStoredToken() || ''
+    } else {
+      const supabase = createClient()
+      const { data: sessionData } = await supabase.auth.getSession()
+      token = sessionData?.session?.access_token || ''
+    }
+
     return fetch(url, {
       ...options,
       headers: {
         ...options.headers,
-        'Authorization': `Bearer ${token}`,
+        ...(token ? { 'Authorization': `Bearer ${token}` } : {}),
       }
     })
   }, [])
@@ -117,152 +122,205 @@ export function AdminDashboard() {
   const fetchCatalog = useCallback(async () => {
     setCatalogLoading(true)
     try {
-      const [catRes, brandRes] = await Promise.all([
-        fetch(`${API_BASE_URL}/api/products/categories`),
-        fetch(`${API_BASE_URL}/api/products/brands`),
+      const [adminCatRes, adminBrandRes] = await Promise.all([
+        authFetch(`${API_BASE_URL}/api/admin/categories`, { cache: 'no-store' }).catch(() => null),
+        authFetch(`${API_BASE_URL}/api/admin/brands`, { cache: 'no-store' }).catch(() => null),
       ])
-      const [catJson, brandJson] = await Promise.all([catRes.json(), brandRes.json()])
 
-      if (catJson.success) {
-        setCategories((catJson.data || []).map((c: any) => ({
-          id: String(c.id_categoria),
+      const adminCatJson = adminCatRes ? await adminCatRes.json().catch(() => ({})) : {}
+      const adminCatList = Array.isArray(adminCatJson) ? adminCatJson : (adminCatJson.data || [])
+
+      if (adminCatRes?.ok && Array.isArray(adminCatList) && adminCatJson.success !== false) {
+        setCategories(adminCatList.map((c: any) => ({
+          id: String(c.id_categoria ?? c.id),
           nombre: c.nombre,
           descripcion: c.descripcion || '',
+          prendas_count: typeof c.prendas_count === 'number' ? c.prendas_count : undefined,
         })))
+      } else {
+        const fallbackCats = await getCategories()
+        setCategories(fallbackCats)
       }
-      if (brandJson.success) {
-        setBrands((brandJson.data || []).map((b: any) => ({
-          id_marca: String(b.id_marca),
+
+      const adminBrandJson = adminBrandRes ? await adminBrandRes.json().catch(() => ({})) : {}
+      const adminBrandList = Array.isArray(adminBrandJson) ? adminBrandJson : (adminBrandJson.data || [])
+
+      if (adminBrandRes?.ok && Array.isArray(adminBrandList) && adminBrandJson.success !== false) {
+        setBrands(adminBrandList.map((b: any) => ({
+          id_marca: String(b.id_marca ?? b.id),
           nombre: b.nombre,
+          prendas_count: typeof b.prendas_count === 'number' ? b.prendas_count : undefined,
         })))
+      } else {
+        const fallbackBrands = await getMarcas()
+        setBrands(fallbackBrands)
       }
     } catch {
       showToast('Error al cargar catálogo.', 'error')
     } finally {
       setCatalogLoading(false)
     }
-  }, [])
+  }, [authFetch])
 
-  // ── Catalog Actions ──
-  const handleCreateCategory = async (nombre: string, descripcion?: string) => {
+  const notifyCatalogUpdated = () => {
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('vint:catalogo-actualizado'))
+    }
+  }
+
+  // ── Catalog Actions (consumen api-vint) ──
+  const handleCreateCategory = async (nombre: string, descripcion?: string): Promise<boolean> => {
     try {
       const res = await authFetch(`${API_BASE_URL}/api/admin/categories`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ nombre, descripcion }),
       })
-      const json = await res.json()
-      if (json.success) {
-        showToast(json.message)
-        fetchCatalog()
-      } else {
-        showToast(json.detail || json.message || 'Error al crear categoría.', 'error')
+      const json = await res.json().catch(() => ({}))
+      if (res.ok && json.success !== false) {
+        showToast(json.message || 'Categoría creada correctamente.')
+        await fetchCatalog()
+        notifyCatalogUpdated()
+        return true
       }
+      showToast(json.detail || json.message || 'Error al crear categoría.', 'error')
+      return false
     } catch {
       showToast('Error al crear categoría.', 'error')
+      return false
     }
   }
 
-  const handleUpdateCategory = async (id: string, nombre: string, descripcion?: string) => {
+  const handleUpdateCategory = async (id: string, nombre: string, descripcion?: string): Promise<boolean> => {
     try {
       const res = await authFetch(`${API_BASE_URL}/api/admin/categories/${id}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ nombre, descripcion }),
       })
-      const json = await res.json()
-      if (json.success) {
-        showToast(json.message)
-        fetchCatalog()
-      } else {
-        showToast(json.detail || json.message || 'Error al actualizar categoría.', 'error')
+      const json = await res.json().catch(() => ({}))
+      if (res.ok && json.success !== false) {
+        showToast(json.message || 'Categoría actualizada correctamente.')
+        await fetchCatalog()
+        notifyCatalogUpdated()
+        return true
       }
+      showToast(json.detail || json.message || 'Error al actualizar categoría.', 'error')
+      return false
     } catch {
       showToast('Error al actualizar categoría.', 'error')
+      return false
     }
   }
 
-  const handleDeleteCategory = async (id: string) => {
+  const handleDeleteCategory = async (id: string): Promise<boolean> => {
     try {
       const res = await authFetch(`${API_BASE_URL}/api/admin/categories/${id}`, {
         method: 'DELETE',
       })
-      const json = await res.json()
-      if (res.ok) {
+      const json = await res.json().catch(() => ({}))
+      if (res.ok && json.success !== false) {
         showToast(json.message || 'Categoría eliminada correctamente.')
-        fetchCatalog()
-      } else {
-        showToast(json.detail || json.message || 'Error al eliminar categoría.', 'error')
+        await fetchCatalog()
+        notifyCatalogUpdated()
+        return true
       }
+      showToast(json.detail || json.message || 'Error al eliminar categoría.', 'error')
+      return false
     } catch {
       showToast('Error al eliminar categoría.', 'error')
+      return false
     }
   }
 
-  const handleCreateBrand = async (nombre: string) => {
+  const handleCreateBrand = async (nombre: string): Promise<boolean> => {
     try {
       const res = await authFetch(`${API_BASE_URL}/api/admin/brands`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ nombre }),
       })
-      const json = await res.json()
-      if (json.success) {
-        showToast(json.message)
-        fetchCatalog()
-      } else {
-        showToast(json.detail || json.message || 'Error al crear marca.', 'error')
+      const json = await res.json().catch(() => ({}))
+      if (res.ok && json.success !== false) {
+        showToast(json.message || 'Marca creada correctamente.')
+        await fetchCatalog()
+        notifyCatalogUpdated()
+        return true
       }
+      showToast(json.detail || json.message || 'Error al crear marca.', 'error')
+      return false
     } catch {
       showToast('Error al crear marca.', 'error')
+      return false
     }
   }
 
-  const handleUpdateBrand = async (id: string, nombre: string) => {
+  const handleUpdateBrand = async (id: string, nombre: string): Promise<boolean> => {
     try {
       const res = await authFetch(`${API_BASE_URL}/api/admin/brands/${id}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ nombre }),
       })
-      const json = await res.json()
-      if (json.success) {
-        showToast(json.message)
-        fetchCatalog()
-      } else {
-        showToast(json.detail || json.message || 'Error al actualizar marca.', 'error')
+      const json = await res.json().catch(() => ({}))
+      if (res.ok && json.success !== false) {
+        showToast(json.message || 'Marca actualizada correctamente.')
+        await fetchCatalog()
+        notifyCatalogUpdated()
+        return true
       }
+      showToast(json.detail || json.message || 'Error al actualizar marca.', 'error')
+      return false
     } catch {
       showToast('Error al actualizar marca.', 'error')
+      return false
     }
   }
 
-  const handleDeleteBrand = async (id: string) => {
+  const handleDeleteBrand = async (id: string): Promise<boolean> => {
     try {
       const res = await authFetch(`${API_BASE_URL}/api/admin/brands/${id}`, {
         method: 'DELETE',
       })
-      const json = await res.json()
-      if (res.ok) {
+      const json = await res.json().catch(() => ({}))
+      if (res.ok && json.success !== false) {
         showToast(json.message || 'Marca eliminada correctamente.')
-        fetchCatalog()
-      } else {
-        showToast(json.detail || json.message || 'Error al eliminar marca.', 'error')
+        await fetchCatalog()
+        notifyCatalogUpdated()
+        return true
       }
+      showToast(json.detail || json.message || 'Error al eliminar marca.', 'error')
+      return false
     } catch {
       showToast('Error al eliminar marca.', 'error')
+      return false
     }
   }
 
-  useEffect(() => { fetchUsers() }, [fetchUsers])
-  useEffect(() => { fetchRoles() }, [fetchRoles])
-  useEffect(() => { fetchCatalog() }, [fetchCatalog])
+  useEffect(() => {
+    if (!authLoading && user) {
+      fetchUsers()
+    }
+  }, [authLoading, user, fetchUsers])
+
+  useEffect(() => {
+    if (!authLoading && user) {
+      fetchRoles()
+    }
+  }, [authLoading, user, fetchRoles])
+
+  useEffect(() => {
+    if (!authLoading && user) {
+      fetchCatalog()
+    }
+  }, [authLoading, user, fetchCatalog])
 
   // Debounce search
   useEffect(() => {
+    if (authLoading || !user) return
     const timer = setTimeout(() => { setUsersPage(1); fetchUsers() }, 400)
     return () => clearTimeout(timer)
-  }, [usersSearch])
+  }, [usersSearch, authLoading, user, fetchUsers])
 
   // ── Actions ──
   const handleToggleStatus = async (userId: number, activo: boolean) => {
@@ -415,7 +473,6 @@ export function AdminDashboard() {
 
   return (
     <>
-      <Loader show={usersLoading || rolesLoading || catalogLoading} />
       {/* Toast */}
       {toast && (
         <div style={{
@@ -454,7 +511,7 @@ export function AdminDashboard() {
               Panel de Administración
             </h1>
             <p style={{ fontSize: 14, color: 'var(--text-muted)', marginTop: 4 }}>
-              Gestiona usuarios, roles y permisos de la plataforma
+              Gestiona usuarios, roles, permisos, categorías y marcas de la plataforma
             </p>
           </div>
         </div>
