@@ -72,8 +72,16 @@ export function useProducts() {
   }, [fetchProducts])
 
   useEffect(() => {
-    getCategories().then(setCategories).catch((err) => console.error('Error al cargar categorías:', err))
-    getMarcas().then(setMarcas).catch((err) => console.error('Error al cargar marcas:', err))
+    const loadCatalogMeta = () => {
+      getCategories().then(setCategories).catch((err) => console.error('Error al cargar categorías:', err))
+      getMarcas().then(setMarcas).catch((err) => console.error('Error al cargar marcas:', err))
+    }
+
+    loadCatalogMeta()
+    window.addEventListener('vint:catalogo-actualizado', loadCatalogMeta)
+    return () => {
+      window.removeEventListener('vint:catalogo-actualizado', loadCatalogMeta)
+    }
   }, [])
 
   // ── Filters ────────────────────────────────────────────────────────────────

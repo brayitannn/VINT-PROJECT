@@ -127,13 +127,18 @@ export function ExplorarClient() {
 
   // Load categories dynamically
   useEffect(() => {
-    getCategories()
-      .then((cats) => {
-        setAvailableCategories(cats.map((c) => c.nombre))
-      })
-      .catch((err) => {
-        console.error('Error al cargar categorías:', err)
-      })
+    const loadCats = () => {
+      getCategories()
+        .then((cats) => {
+          setAvailableCategories(cats.map((c) => c.nombre))
+        })
+        .catch((err) => {
+          console.error('Error al cargar categorías:', err)
+        })
+    }
+    loadCats()
+    window.addEventListener('vint:catalogo-actualizado', loadCats)
+    return () => window.removeEventListener('vint:catalogo-actualizado', loadCats)
   }, [])
 
   // Effect to load product from query param if provided

@@ -8,6 +8,7 @@ import { fetchCatalogoPublico } from '@/services/catalogo'
 import { ProductCard, type Product } from '@/components/products/ProductCard'
 import { FilterSidebar, type Filters } from '@/components/explorar/FilterSidebar'
 import { ProductDetailModal } from '@/components/products/ProductDetailModal'
+import { getCategories } from '@/services/products'
 
 type SortOption = 'reciente' | 'precio_asc' | 'precio_desc'
 
@@ -75,6 +76,18 @@ export function ExplorarModal({ open, onClose }: ExplorarModalProps) {
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid')
   const [searchInput, setSearchInput] = useState('')
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null)
+  const [availableCategories, setAvailableCategories] = useState<string[]>([])
+
+  useEffect(() => {
+    const loadCategories = () => {
+      getCategories()
+        .then((cats) => setAvailableCategories(cats.map((c) => c.nombre)))
+        .catch(() => {})
+    }
+    if (open) loadCategories()
+    window.addEventListener('vint:catalogo-actualizado', loadCategories)
+    return () => window.removeEventListener('vint:catalogo-actualizado', loadCategories)
+  }, [open])
 
   const fetchProducts = useCallback(async (f: Filters, s: SortOption) => {
     setLoading(true)
@@ -264,6 +277,7 @@ export function ExplorarModal({ open, onClose }: ExplorarModalProps) {
               filters={filters}
               onChange={setFilters}
               totalResults={products.length}
+              availableCategorias={availableCategories}
             />
 
             {/* Contenido */}

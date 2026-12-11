@@ -86,24 +86,39 @@ export function ProductModal({ open, product, onClose, onSubmit, categories: ini
 
   const isEdit = !!product
 
-  // Cargar categorías, marcas y estados de prenda
+  // Cargar categorías, marcas y estados de prenda frescos de la DB al abrir el modal
   useEffect(() => {
     if (!open) return
 
     if (initialCategories.length > 0) {
       setCategoriesList(initialCategories)
-    } else {
-      getCategories().then(setCategoriesList).catch((err) => console.error('Error al cargar categorías:', err))
     }
-
     if (initialMarcas.length > 0) {
       setMarcasList(initialMarcas)
-    } else {
-      getMarcas().then(setMarcasList).catch((err) => console.error('Error al cargar marcas:', err))
     }
 
-    getEstadosPrenda().then(setEstadosPrendaList).catch((err) => console.error('Error al cargar estados:', err))
+    getCategories()
+      .then((cats) => {
+        if (cats && cats.length > 0) setCategoriesList(cats)
+      })
+      .catch((err) => console.error('Error al cargar categorías:', err))
+
+    getMarcas()
+      .then((brands) => {
+        if (brands && brands.length > 0) setMarcasList(brands)
+      })
+      .catch((err) => console.error('Error al cargar marcas:', err))
+
+    getEstadosPrenda()
+      .then(setEstadosPrendaList)
+      .catch((err) => console.error('Error al cargar estados:', err))
   }, [initialCategories, initialMarcas, open])
+
+  // Resolver IDs dinámicos de "Otra" y "Sin marca" según la base de datos
+  const otraBrandObj = marcasList.find(m => m.nombre.toLowerCase() === 'otra')
+  const otraBrandId = otraBrandObj ? Number(otraBrandObj.id_marca) : 41
+  const sinMarcaObj = marcasList.find(m => m.nombre.toLowerCase() === 'sin marca')
+  const sinMarcaId = sinMarcaObj ? Number(sinMarcaObj.id_marca) : 9
 
   // Sincronizar categoría y estado por defecto cuando cargan listas reales en creación
   useEffect(() => {
@@ -116,6 +131,17 @@ export function ProductModal({ open, product, onClose, onSubmit, categories: ini
       })
     }
   }, [categoriesList, open, isEdit])
+
+  useEffect(() => {
+    if (!open || isEdit) return
+    if (marcasList.length > 0) {
+      setForm((f: any) => {
+        const hasMatch = marcasList.some(m => Number(m.id_marca) === Number(f.id_marca))
+        if (hasMatch) return f
+        return { ...f, id_marca: sinMarcaId, brand: sinMarcaObj?.nombre || 'Sin marca' }
+      })
+    }
+  }, [marcasList, open, isEdit, sinMarcaId, sinMarcaObj])
 
   useEffect(() => {
     if (!open || isEdit) return
@@ -183,10 +209,10 @@ export function ProductModal({ open, product, onClose, onSubmit, categories: ini
 
   const handleSelectMarca = (marca: { id_marca: string | number; nombre: string }) => {
     const idNum = Number(marca.id_marca)
-    if (idNum === 41 || marca.nombre.toLowerCase() === 'otra') {
+    if (idNum === otraBrandId || marca.nombre.toLowerCase() === 'otra') {
       setForm((f: any) => ({
         ...f,
-        id_marca: 41,
+        id_marca: otraBrandId,
         brand: 'Otra',
       }))
     } else {
@@ -217,7 +243,8 @@ export function ProductModal({ open, product, onClose, onSubmit, categories: ini
     }
 
     // Si seleccionó Otra, exigir el nombre de la marca
-    if (Number(form.id_marca) === 41 && (!form.otra_marca || !form.otra_marca.trim())) {
+    const isOtraSubmit = Number(form.id_marca) === otraBrandId || String(form.brand).toLowerCase() === 'otra'
+    if (isOtraSubmit && (!form.otra_marca || !form.otra_marca.trim())) {
       return setFieldError('Seleccionaste "Otra" marca: por favor escribe el nombre de la marca.')
     }
 
@@ -260,10 +287,10 @@ export function ProductModal({ open, product, onClose, onSubmit, categories: ini
 
     // Normalizar IDs
     const catIdNum = Number(form.category) || Number(form.category_id) || 1
-    // Si no seleccionó marca, por defecto 9 ("Sin marca")
-    const marcaIdNum = Number(form.id_marca) || 9
-    const isOtra = marcaIdNum === 41
-    const finalBrandName = isOtra ? (form.otra_marca?.trim() || 'Otra') : (form.brand || 'Sin marca')
+    // Si no seleccionó marca, por defecto Sin marca
+    const marcaIdNum = Number(form.id_marca) || sinMarcaId
+    const isOtra = marcaIdNum === otraBrandId || String(form.brand).toLowerCase() === 'otra'
+    const finalBrandName = isOtra ? (form.otra_marca?.trim() || 'Otra') : (form.brand || sinMarcaObj?.nombre || 'Sin marca')
     const finalOtraMarca = isOtra ? form.otra_marca?.trim() : null
 
     // Encontrar nombre del estado si no está sincronizado
@@ -358,13 +385,13 @@ export function ProductModal({ open, product, onClose, onSubmit, categories: ini
 
   // Filtro predictivo de marcas
   const searchLower = brandSearch.toLowerCase().trim()
-  const regularMarcas = marcasList.filter(m => m.id_marca !== '41' && m.nombre.toLowerCase() !== 'otra')
+  const regularMarcas = marcasList.filter(m => Number(m.id_marca) !== otraBrandId && m.nombre.toLowerCase() !== 'otra')
   const filteredMarcas = searchLower
     ? regularMarcas.filter(m => m.nombre.toLowerCase().includes(searchLower))
     : regularMarcas
 
   // Marca actualmente seleccionada para mostrar en el botón
-  const isOtraSelected = Number(form.id_marca) === 41
+  const isOtraSelected = Number(form.id_marca) === otraBrandId || String(form.brand).toLowerCase() === 'otra'
   const selectedBrandObj = marcasList.find(m => Number(m.id_marca) === Number(form.id_marca))
   const displayBrandLabel = isOtraSelected
     ? (form.otra_marca ? `Otra: ${form.otra_marca}` : 'Otra marca (Escribir)')
@@ -598,7 +625,7 @@ export function ProductModal({ open, product, onClose, onSubmit, categories: ini
                     <div style={{ borderTop: '1px solid var(--border)', marginTop: 4, paddingTop: 4 }}>
                       <button
                         type="button"
-                        onClick={() => handleSelectMarca({ id_marca: '41', nombre: 'Otra' })}
+                        onClick={() => handleSelectMarca({ id_marca: String(otraBrandId), nombre: 'Otra' })}
                         style={{
                           display: 'flex',
                           alignItems: 'center',

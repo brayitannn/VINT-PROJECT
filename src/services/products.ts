@@ -811,7 +811,7 @@ export async function getCategories(): Promise<{ id: string; nombre: string; des
   }
 
   try {
-    const res = await fetch(`${API_BASE_URL}/api/products/categories`)
+    const res = await fetch(`${API_BASE_URL}/api/products/categories`, { cache: 'no-store' })
     if (res.ok) {
       const json = await res.json()
       const list = Array.isArray(json) ? json : (json.data || [])
@@ -858,19 +858,21 @@ export async function getMarcas(): Promise<{ id_marca: string; nombre: string }[
     } catch {}
   }
 
-  try {
-    const res = await fetch(`${API_BASE_URL}/api/products/marcas`)
-    if (res.ok) {
-      const json = await res.json()
-      const list = Array.isArray(json) ? json : (json.data || [])
-      if (list.length > 0) {
-        return list.map((m: any) => ({
-          id_marca: String(m.id_marca || m.id),
-          nombre: m.nombre,
-        }))
+  for (const endpoint of ['/api/products/marcas', '/api/products/brands']) {
+    try {
+      const res = await fetch(`${API_BASE_URL}${endpoint}`, { cache: 'no-store' })
+      if (res.ok) {
+        const json = await res.json()
+        const list = Array.isArray(json) ? json : (json.data || [])
+        if (list.length > 0) {
+          return list.map((m: any) => ({
+            id_marca: String(m.id_marca || m.id),
+            nombre: m.nombre,
+          }))
+        }
       }
-    }
-  } catch {}
+    } catch {}
+  }
 
   return [
     { id_marca: '2', nombre: 'Adidas' },
